@@ -42,7 +42,8 @@ function getExtraCards (tarotCardState) {
     if (card.isUnlock && card.unlockNum > 1) {
       ret[name] = {
         name,
-        num: card.unlockNum - 1
+        num: card.unlockNum - 1,
+        icon: card.icon
       }
     }
   })
@@ -101,6 +102,42 @@ function getMatchedCards (source = {}, target = {}, tarotCardState) {
   }))
 }
 
+function matchCardName (name, keyword) {
+  if (!name || !keyword) {
+    return false
+  }
+  return name === keyword || name.includes(keyword)
+}
+
+function getExchangeCardName (e) {
+  let rawMsg = (e.original_msg || e.msg || '').trim()
+  let match = /^#*(喵喵)*(月谕|月喻|越狱|幻想|幻境|剧诗|幻想真境剧诗)(圣牌|卡片|卡牌|塔罗牌|card|tarot)(交换|互换|换牌)(\s*.+)?$/.exec(rawMsg)
+  if (!match) {
+    return ''
+  }
+  return (match[5] || '').trim()
+}
+
+function buildCardIconMap (selfState, cacheData) {
+  let map = {}
+  lodash.forEach(getCardMap(selfState), (card, name) => {
+    if (card.icon) {
+      map[name] = card.icon
+    }
+  })
+  lodash.forEach(cacheData, (userData) => {
+    if (!userData.tarot_card_state) {
+      return
+    }
+    lodash.forEach(getCardMap(userData.tarot_card_state), (card, name) => {
+      if (!map[name] && card.icon) {
+        map[name] = card.icon
+      }
+    })
+  })
+  return map
+}
+
 export async function RoleCard (e) {
   let rawMsg = e.original_msg || e.msg || ''
   let isMatch = /^#(喵喵)(月谕|月喻|越狱|幻想|幻境|剧诗|幻想真境剧诗)(圣牌|卡片|卡牌|塔罗牌|card|tarot)(收藏|收集)?$/.test(rawMsg)
@@ -136,6 +173,8 @@ export async function RoleCardExchange (e) {
   if (!Cfg.get('roleCard', false)) {
     return false
   }
+
+  // 无论是否带卡名都需要查 ck 拿到自身缺的牌
   let roleCardData = await getRoleCardState(e)
   if (!roleCardData) {
     e.reply(`请绑定ck后再使用${e.original_msg || e.msg}`)
@@ -150,6 +189,69 @@ export async function RoleCardExchange (e) {
 
   let selfExtra = getExtraCards(tarotCardState)
   let selfNeed = getNeedCards(tarotCardState)
+  let cacheData = await getGroupRoleCardStates(e.group_id)
+  let cardName = getExchangeCardName(e)
+
+  if (cardName) {
+    // ── 带卡名：自己声明提供「卡名」给别人，不检查自己是否真的多余
+    if (lodash.isEmpty(selfNeed)) {
+      e.reply('你的「月谕圣牌」已全部收集，无需交换。')
+      return true
+    }
+
+    let iconMap = buildCardIconMap(tarotCardState, cacheData)
+    let matches = []
+
+    lodash.forEach(cacheData, (userData, qq) => {
+      let isExpired = !userData.time || Date.now() - userData.time > roleCardCacheMaxAge
+      if (isExpired || `${qq}` === `${e.user_id}` || `${userData.uid}` === `${uid}` || !userData.tarot_card_state) {
+        return
+      }
+      let otherExtra = getExtraCards(userData.tarot_card_state)
+      let otherNeed = getNeedCards(userData.tarot_card_state)
+
+      // 对方缺的、且与卡名匹配的牌 → 我方能给出去的
+      let selfCanGiveNames = lodash.filter(lodash.keys(otherNeed), (name) => matchCardName(name, cardName))
+      if (selfCanGiveNames.length === 0) {
+        return
+      }
+      let selfCanGive = lodash.map(selfCanGiveNames, (name) => ({
+        name,
+        icon: iconMap[name],
+        num: 1
+      }))
+
+      // 对方多余且我缺的牌 → 对方能给我的
+      let otherCanGive = getMatchedCards(otherExtra, selfNeed, userData.tarot_card_state)
+      if (otherCanGive.length === 0) {
+        return
+      }
+
+      matches.push({
+        qq,
+        uid: userData.uid,
+        name: userData.name || qq,
+        otherCanGive,
+        selfCanGive,
+        score: otherCanGive.length + selfCanGive.length
+      })
+    })
+
+    matches = lodash.orderBy(matches, ['score'], ['desc']).slice(0, 8)
+    if (matches.length === 0) {
+      e.reply(`本群暂未找到缺「${cardName}」且有多余你可换卡牌的群友。\n提示：需要群友先查询过 #月谕圣牌，才会进入本群交换匹配范围。`)
+      return true
+    }
+
+    return await Common.render('stat/role-card-exchange', {
+      uid,
+      groupId: e.group_id,
+      cardName,
+      matches
+    }, { e, scale: 1.2 })
+  }
+
+  // ── 不带卡名：保持原交换匹配逻辑
   if (lodash.isEmpty(selfNeed)) {
     e.reply('你的「月谕圣牌」已全部收集，无需交换。')
     return true
@@ -159,7 +261,6 @@ export async function RoleCardExchange (e) {
     return true
   }
 
-  let cacheData = await getGroupRoleCardStates(e.group_id)
   let matches = []
   lodash.forEach(cacheData, (userData, qq) => {
     let isExpired = !userData.time || Date.now() - userData.time > roleCardCacheMaxAge
@@ -191,6 +292,7 @@ export async function RoleCardExchange (e) {
   return await Common.render('stat/role-card-exchange', {
     uid,
     groupId: e.group_id,
+    cardName: '',
     matches
   }, { e, scale: 1.2 })
 }
