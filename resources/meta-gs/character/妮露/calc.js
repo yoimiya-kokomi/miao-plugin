@@ -35,7 +35,8 @@ export const details = [{
   }
 }]
 
-export const mainAttr = 'hp,atk,cpct,cdmg,mastery'
+export const mainAttr = 'hp,cpct,cdmg,mastery'
+export const defDmgIdx = 5
 
 export const buffs = [{
   title: '天赋-折旋落英之庭：元素精通提升100点',
