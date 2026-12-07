@@ -113,44 +113,28 @@ let CalSr = {
   getAbyssCal (s1, e1, versionStartTime, versionEndTime) {
     let check = []
     let f = 'YYYY-MM-DD HH:mm:ss'
-    let now = moment().day(1).hours(4).minutes(0).seconds(0).format(f)
+    // 游戏内周一 04:00 刷新；周日 day() 为 0，使用 (day() + 6) % 7 避免 dayjs 下周日跳到下周一
+    let ref = moment().subtract(4, 'hours')
+    let monday = moment(ref).subtract((ref.day() + 6) % 7, 'days').hours(4).minutes(0).seconds(0)
 
-    let baseMazeAbyssStart = moment('2026-04-13 04:00:00')
-    let mazeStartTime = now
-    let diffmaze = Math.abs(baseMazeAbyssStart.diff(mazeStartTime, 'days') % 42)
-    if (diffmaze !== 0) {
-      mazeStartTime = moment(mazeStartTime).subtract(diffmaze, 'days').hours(4).format(f)
-    }
-    let mazeEndTime = moment(mazeStartTime).add(42, 'days').format(f)
+    // 2026 年 8-10 月三个深渊各有一期缩短为 5 周（末日 08.31-10.05、虚构 09.14-10.19、混沌 09.28-11.02），
+    // 之后恢复 6 周（42 天）循环，故基准日期统一更新为缩短后的首期开始时间
+    const abyssCycles = [
+      { title: '「混沌回忆」', base: '2026-11-02 04:00:00' },
+      { title: '「虚构叙事」', base: '2026-10-19 04:00:00' },
+      { title: '「末日幻影」', base: '2026-10-05 04:00:00' }
+    ]
 
-    let baseStoryAbyssStart = moment('2026-03-30 04:00:00')
-    let storyStartTime = now
-    let diffstory = Math.abs(baseStoryAbyssStart.diff(storyStartTime, 'days') % 42)
-    if (diffstory !== 0) {
-      storyStartTime = moment(storyStartTime).subtract(diffstory, 'days').hours(4).format(f)
+    for (const { title, base } of abyssCycles) {
+      let diff = ((monday.diff(moment(base), 'days') % 42) + 42) % 42
+      let startTime = moment(monday).subtract(diff, 'days')
+      let endTime = moment(startTime).add(42, 'days')
+      check.push([startTime, endTime, title])
     }
-    let storyEndTime = moment(storyStartTime).add(42, 'days').format(f)
-
-    let baseShadowAbyssStart = moment('2026-03-16 04:00:00')
-    let shadowStartTime = now
-    let diffboss = Math.abs(baseShadowAbyssStart.diff(shadowStartTime, 'days') % 42)
-    if (diffboss !== 0) {
-      shadowStartTime = moment(shadowStartTime).subtract(diffboss, 'days').hours(4).format(f)
-    }
-    let shadowEndTime = moment(shadowStartTime).add(42, 'days').format(f)
 
     let peakStartTime = moment(versionStartTime, 'YYYY-MM-DD HH:mm:ss').hours(11).format(f)
     let peakEndTime = moment(versionEndTime, 'YYYY-MM-DD HH:mm:ss').hours(3).minutes(59).format(f)
-
-    let title1 = '「混沌回忆」'
-    let title2 = '「虚构叙事」'
-    let title3 = '「末日幻影」'
-    let title4 = '「异相仲裁」'
-
-    check.push([moment(mazeStartTime), moment(mazeEndTime), title1])
-    check.push([moment(storyStartTime), moment(storyEndTime), title2])
-    check.push([moment(shadowStartTime), moment(shadowEndTime), title3])
-    check.push([moment(peakStartTime), moment(peakEndTime), title4])
+    check.push([moment(peakStartTime), moment(peakEndTime), '「异相仲裁」'])
 
     let ret = []
     lodash.forEach(check, (ds) => {
