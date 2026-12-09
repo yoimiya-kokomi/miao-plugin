@@ -16,10 +16,12 @@ export const details = [{
 }, {
   title: '【魔导·秘仪】6命Q后「嘭嘭轰击」伤害',
   params: { cons_6: true },
+  cons: 6,
   dmg: ({ talent }, dmg) => dmg(talent.a['重击伤害'], 'a2')
 }, {
   title: '【魔导·秘仪】6命Q后「嘭嘭轰击」蒸发伤害',
   params: { cons_6: true },
+  cons: 6,
   dmg: ({ talent }, dmg) => dmg(talent.a['重击伤害'], 'a2', 'vaporize')
 }]
 
