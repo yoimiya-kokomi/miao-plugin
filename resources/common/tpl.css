@@ -280,6 +280,9 @@
   padding: 1.5px 4.5px;
   vertical-align: baseline;
 }
+.avatar-card .avatar-name .cons.has-ex-cons {
+  position: relative;
+}
 .avatar-card.card-wide .mini {
   display: none;
 }
@@ -415,3 +418,4 @@
 .item-list .item {
   width: 65px;
 }
+/*# sourceMappingURL=tpl.css.map */

@@ -110,6 +110,26 @@ body {
   vertical-align: middle;
   padding: 0 5px;
   border-radius: 4px;
+
+  &.has-ex-cons {
+    position: relative;
+
+    &::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      border-radius: inherit;
+      padding: 1.5px;
+      background: linear-gradient(135deg, #ff3366, #ff9933, #ffe600, #33cc99, #3399ff, #cc33ff);
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+  }
 }
 
 

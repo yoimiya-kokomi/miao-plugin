@@ -18,7 +18,7 @@
     <div class="detail">
       <div class="char-name">{{data.displayName}}</div>
       <div class="char-lv">UID {{uid}} - Lv.{{data.level}}
-        <span class="cons cons-{{data.cons}}">{{data.cons}}命</span>
+        <span class="cons cons-{{data.cons}} {{data.exCons ? 'has-ex-cons' : ''}}">{{data.cons}}命</span>
       </div>
       <div class="cont">
         <div class="item arti-stat">

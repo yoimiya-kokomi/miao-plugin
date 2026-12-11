@@ -79,7 +79,7 @@
         </div>
         <div class="td td-lv">{{avatar.level}}</div>
         <div class="td td-cons">
-          <span class="cons avatar cons-{{avatar.cons}}">{{avatar.cons}}</span>
+          <span class="cons avatar cons-{{avatar.cons}} {{avatar.exCons ? 'has-ex-cons' : ''}}">{{avatar.cons}}</span>
         </div>
         {{if !isSr}}
         <div class="td td-fetter">

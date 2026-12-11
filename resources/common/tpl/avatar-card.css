@@ -141,6 +141,9 @@
   padding: 1.5px 4.5px;
   vertical-align: baseline;
 }
+.avatar-card .avatar-name .cons.has-ex-cons {
+  position: relative;
+}
 .avatar-card.card-wide .mini {
   display: none;
 }
@@ -268,3 +271,4 @@
 .avatar-card .avatar-artis.artis2 .img:last-child {
   transform-origin: right bottom;
 }
+/*# sourceMappingURL=avatar-card.css.map */
