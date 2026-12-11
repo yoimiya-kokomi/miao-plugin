@@ -133,6 +133,7 @@ const ProfileList = {
       tmp.face = imgs.qFace || imgs.face
       tmp.level = profile.level || 1
       tmp.cons = profile.cons
+      tmp.exCons = profile.exCons
       tmp.isNew = 0
       if (newChar[char.name]) {
         tmp.isNew = 1

@@ -12,7 +12,7 @@
 .group-rank-icon {
   width: 16px;
   height: 16px;
-  background: url("imgs/mark-icon.png");
+  background: url("./imgs/mark-icon.png");
   background-size: auto 100%;
   display: inline-block;
   vertical-align: bottom;
@@ -51,7 +51,7 @@
   width: 24px;
   height: 24px;
   margin: 13px 12px;
-  background: url('imgs/mark-icon.png');
+  background: url('./imgs/mark-icon.png');
   background-size: auto 100%;
   text-align: center;
   font-size: 12px;
@@ -62,7 +62,7 @@
 .char-idx .idx-icon.mode-dmg.idx-1 {
   width: 48px;
   margin: 13px 0;
-  background-image: url('imgs/mark-icon2.png');
+  background-image: url('./imgs/mark-icon2.png');
   color: rgba(0, 0, 0, 0);
   text-shadow: none;
 }
@@ -114,24 +114,6 @@
   padding: 0;
   margin-right: -2px;
   text-shadow: 1px 1px 1px rgba(0, 0, 0, 0.8);
-}
-.char-info .cons.has-ex-cons {
-  position: relative;
-}
-.char-info .cons.has-ex-cons::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  border-radius: 4px;
-  padding: 1.5px;
-  background: linear-gradient(135deg, #ff3366, #ff9933, #ffe600, #33cc99, #3399ff, #cc33ff);
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
 }
 .char-info .info {
   height: 20px;
@@ -355,7 +337,5 @@
   margin-top: 6px;
   font-size: 12px;
   color: #aaa;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
+/*# sourceMappingURL=rank-profile-list.css.map */

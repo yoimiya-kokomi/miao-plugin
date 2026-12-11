@@ -42,7 +42,7 @@
        <span class="img"
              style="background-image:url({{_res_path}}{{char.face}})"></span>
         </div>
-        <span class="name">{{char.abbr}}<span class="cons cons-{{char.cons}}">{{char.cons}}</span></span>
+        <span class="name">{{char.abbr}}<span class="cons cons-{{char.cons}} {{char.exCons ? 'has-ex-cons' : ''}}">{{char.cons}}</span></span>
         {{if char.groupRank}}
         {{set gr = char.groupRank}}
         {{set rank = gr.rank >= (rankCfg.number || 15) ? 10:(gr.rank <=3 ? gr.rank : 4)}}
