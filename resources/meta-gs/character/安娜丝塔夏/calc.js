@@ -44,6 +44,12 @@ export const mainAttr = 'atk,cpct,cdmg,mastery'
 
 export const buffs = [
   {
+    title: '双冰共鸣：攻击冰元素附着或冻结状态下的敌人时，暴击率提高[cpct]%',
+    data: {
+      cpct: 15
+    }
+  },
+  {
     check: ({ params }) => params.skills_1 === true,
     title: '安娜丝塔夏天赋：施放元素战技极星圣裁后，获得「荣勋」：暴击伤害提升[cdmg]%，攻击力提升[atkPct]%，元素精通提升[mastery]',
     data: {
