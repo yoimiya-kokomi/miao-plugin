@@ -1,0 +1,35 @@
+{{extend defaultLayout}}
+
+{{block 'css'}}
+<link rel="stylesheet" type="text/css" href="{{_res_path}}/stat/common.css?v=1.0"/>
+<link rel="stylesheet" type="text/css" href="{{_res_path}}/common/tpl.css?v=1.0"/>
+<link rel="stylesheet" type="text/css" href="{{_res_path}}/stat/abyss-summary.css?v=1.0"/>
+<link rel="stylesheet" type="text/css" href="{{_res_path}}/character/character-list.css?v=1.0"/>
+{{/block}}
+
+{{block 'main'}}
+<div class="head-box type">
+  <div class="title">{{pageTitle}}<span>共{{avatars.length}}名角色</span></div>
+  <div class="uid">UID:{{uid}}</div>
+</div>
+<div class="info_box">
+  <div class="cont">
+    <div class="cont-title">{{filterTitle}}<span>{{filterHint}}</span></div>
+    <div class="cont-body">
+      <div class="char-grid">
+        {{each avatars avatar idx}}
+        <% include(_tpl_path+'/avatar-card.html', [avatar,{_res_path, cardType:'mini'}]) %>
+        {{/each}}
+      </div>
+    </div>
+  </div>
+  <div class="cont abyss-notice">
+    <div class="cont-body">
+      <ul class="cont-msg">
+        <li>每个角色展示等级、命座、天赋、武器与圣遗物；如需更新请使用 <strong>#更新面板</strong> 或 <strong>#练度统计</strong>。</li>
+        <li>数据更新时间：{{updateText}}</li>
+      </ul>
+    </div>
+  </div>
+</div>
+{{/block}}
