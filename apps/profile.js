@@ -4,6 +4,7 @@ import ProfileDetail from './profile/ProfileDetail.js'
 import ProfileStat from './profile/ProfileStat.js'
 import ProfileList from './profile/ProfileList.js'
 import ProfileGrow from './profile/ProfileGrow.js'
+import CharacterList from './profile/CharacterList.js'
 import { uploadCharacterImg, delProfileImg, profileImgList } from './character/ImgUpload.js'
 import { enemyLv } from './profile/ProfileUtils.js'
 import { groupRank, resetRank, refreshRank, manageRank } from './profile/ProfileRank.js'
@@ -97,6 +98,14 @@ app.reg({
     name: '天赋统计',
     fn: ProfileStat.stat,
     rule: /^#*(我的)?(今日|今天|明日|明天|周.*)?([五四54]星)?(技能|天赋)+(汇总|统计|列表)?[ |0-9]*$/
+  },
+
+  characterFilter: {
+    name: '角色筛选列表',
+    fn: CharacterList.render,
+    rule: /^#喵喵角色\s+[\s\S]+$/,
+    yzRule: /^#(?:原神)?角色\s+[\s\S]+$/,
+    yzCheck: () => Cfg.get('avatarList', false)
   },
 
   avatarList: {

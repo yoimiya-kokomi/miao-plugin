@@ -1,0 +1,9 @@
+.char-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  justify-items: center;
+}
+
+.char-grid .avatar-card {
+  margin: 4.5px 0;
+}
