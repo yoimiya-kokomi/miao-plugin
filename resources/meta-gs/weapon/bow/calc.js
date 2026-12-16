@@ -348,6 +348,13 @@ export default function (step, staticStep) {
         stellarSwirl: step(24),
         stellarVortex: step(24)
       }
-    }]
+    }],
+    银昼: {
+      title: '装备者施放元素战技或元素爆发时，攻击力提升[atkPct]%，星烁反应的暴击伤害提升[stellarCdmg]%',
+      refine: {
+        atkPct: step(40, 12),
+        stellarCdmg: step(40, 12)
+      }
+    }
   }
 }
