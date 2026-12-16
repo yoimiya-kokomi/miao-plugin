@@ -1,3 +1,10 @@
+# 2.5.21
+
+* 调整星烁反应伤害的写法 params **@冰翼**
+  * 示例1：`basic(calc(attr.mastery) * talent.a['递变聚爆星超导伤害'] / 100, 'stellar', 'stellarConduct', '', { stellarConductCount : 12 })`
+  * 示例2：`dmg(talent.a['重击冷凝射线星超导伤害'], 'stellar', 'stellarConduct', '', { stellarConductCount : 12 })`
+  * 'stellarConduct'之前，原先为''空字符串，现改为'stellar'，表明这是星烁反应伤害（配合秘星典谕、银昼等带有“星烁反应伤害的XX提升XX”之类的武器被动）
+
 # 2.5.20
 
 * 新增 `#养成计算`：计算角色/武器养成所需的材料、经验与摩拉
@@ -32,9 +39,10 @@
 
 * 新增伤害计算用的自定义参数 params **@冰翼**
   * 该参数为对象类型，诸如星超导层数、星辉风旋计数等，均通过此参数传入
-  * 示例1：`basic(calc(attr.atk) * talent.a['重击冷凝射线星超导伤害'] / 100, '', 'stellarConduct', '', { stellarConductCount : 12 })`
+  * 示例1：`basic(calc(attr.mastery) * talent.a['递变聚爆星超导伤害'] / 100, '', 'stellarConduct', '', { stellarConductCount : 12 })`
+  * 示例2：`dmg(talent.a['重击冷凝射线星超导伤害'], '', 'stellarConduct', '', { stellarConductCount : 12 })`
   * 若在相关角色的calc.js未传入此参数，则默认为最大 12 层。**注意 basic 模式下时，{ stellarConductCount : 12 } 前方的''不能省略**
-  * 示例2：`reaction('lunarCharged', { stellarVortexCount : 6 })`
+  * 示例3：`reaction('lunarCharged', { stellarVortexCount : 6 })`
   * 若在相关角色的calc.js未传入此参数，则默认为最大 6 层。。**注意 reaction 模式下时，{ stellarVortexCount : 6 } 前方没有''**
 * 优化月曜反应、星反应在计算基础倍率时的代码逻辑
 

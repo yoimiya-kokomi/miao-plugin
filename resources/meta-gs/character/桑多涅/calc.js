@@ -6,7 +6,7 @@ export const details = [
   {
     title: '重击冷凝射线星超导伤害',
     params: { Stellar: true, a2: true },
-    dmg: ({ attr, calc, talent }, { basic }) => basic(calc(attr.atk) * talent.a['重击冷凝射线星超导伤害'] / 100, '', 'stellarConduct')
+    dmg: ({ attr, calc, talent }, dmg) => dmg(talent.a['重击冷凝射线星超导伤害'], 'stellar', 'stellarConduct')
   },
   {
     title: 'E棱晶弹伤害',
@@ -15,7 +15,7 @@ export const details = [
   {
     title: '满buff E棱晶弹星超导伤害',
     params: { Stellar: true },
-    dmg: ({ attr, calc, talent }, { basic }) => basic(4 * calc(attr.atk) * talent.e['棱晶弹星超导伤害'] / 100, '', 'stellarConduct')
+    dmg: ({ attr, calc, talent }, dmg) => dmg(4 * talent.e['棱晶弹星超导伤害'], 'stellar', 'stellarConduct')
   },
   {
     title: 'Q轰炸伤害',
@@ -24,19 +24,19 @@ export const details = [
   {
     title: '满buff Q聚能光束星超导伤害',
     params: { Stellar: true },
-    dmg: ({ attr, calc, talent }, { basic }) => basic(2 * calc(attr.atk) * talent.q['聚能光束星超导伤害'] / 100, '', 'stellarConduct')
+    dmg: ({ attr, calc, talent }, dmg) => dmg(2 * talent.q['聚能光束星超导伤害'], 'stellar', 'stellarConduct')
   },
   {
     title: '4命额外星超导伤害',
     params: { Stellar: true },
     cons: 4,
-    dmg: ({ attr, calc }, { basic }) => basic(calc(attr.atk) * 125 / 100, '', 'stellarConduct')
+    dmg: ({ attr, calc }, dmg) => dmg(125, 'stellar', 'stellarConduct')
   },
   {
     title: '6命每次冷凝射线额外星超导总伤害',
     params: { Stellar: true },
     cons: 6,
-    dmg: ({ attr, calc }, { basic }) => basic(calc(attr.atk) * 80 * 4 / 100, '', 'stellarConduct')
+    dmg: ({ attr, calc }, dmg) => dmg(80 * 4, 'stellar', 'stellarConduct')
   }
 ]
 

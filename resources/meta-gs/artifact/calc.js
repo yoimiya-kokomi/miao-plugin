@@ -573,7 +573,7 @@ const buffs = {
   穹境示现之夜: {
     2: attr('mastery', 80),
     4: {
-      title: '依据队伍的月兆与月辉明光效果，暴击率提升[cpct]%,月曜反应造成的伤害提升[lunarBloom]%',
+      title: '依据队伍的月兆与月辉明光效果，暴击率提升[cpct]%，月曜反应造成的伤害提升[lunarBloom]%',
       data: {
         cpct: ({ params }) => Math.min(((params.Moonsign || 0) * 15), 30),
         lunarCharged: ({ params }) => (params["月辉明光"] || 1) * 10,
@@ -671,9 +671,10 @@ const buffs = {
     2: attr('atkPct', 18),
     4: {
       check: ({ element }) => ['冰'].includes(element),
-      title: '装备者施放元素战技、元素爆发或进行普通攻击时，造成的冰元素星烁反应伤害暴击率提升[cpct]%。',
+      title: '装备者施放元素战技、元素爆发或进行普通攻击时，造成的冰元素伤害的暴击率提升[cpct]%，造成的星烁反应伤害的暴击率提升[stellarCpct]%',
       data: {
-        cpct: 40
+        cpct: 20,
+        stellarCpct: 20
       }
     }
   },

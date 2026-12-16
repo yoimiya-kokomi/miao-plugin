@@ -18,17 +18,17 @@ export const details = [
   {
     title: '满「整肃」翔风剑二阶灵剑星扩散伤害',
     params: { Stellar: true },
-    dmg: ({ attr, calc, talent }, { basic }) => basic(1.6 * calc(attr.atk) * talent.e['翔风剑二阶灵剑星扩散伤害'] / 100, '', 'stellarSwirl')
+    dmg: ({ attr, calc, talent }, dmg) => dmg(1.6 * talent.e['翔风剑二阶灵剑星扩散伤害'], 'stellar', 'stellarSwirl')
   },
   {
     title: '满「整肃」翔风剑三阶灵剑星扩散总伤害',
     params: { Stellar: true },
-    dmg: ({ attr, calc, talent }, { basic }) => basic(1.6 * calc(attr.atk) * (talent.e['翔风剑三阶灵剑星扩散伤害'] + talent.e['翔风剑三阶灵剑最终段星扩散伤害'])/ 100, '', 'stellarSwirl')
+    dmg: ({ attr, calc, talent }, dmg) => dmg(1.6 * (talent.e['翔风剑三阶灵剑星扩散伤害'] + talent.e['翔风剑三阶灵剑最终段星扩散伤害']), 'stellar', 'stellarSwirl')
   },
   {
     title: '满「整肃」Q灵剑星扩散伤害',
     params: { Stellar: true },
-    dmg: ({ attr, calc, talent }, { basic }) => basic(1.6 * calc(attr.atk) * talent.q['灵剑星扩散伤害'] / 100, '', 'stellarSwirl')
+    dmg: ({ attr, calc, talent }, dmg) => dmg(1.6 * talent.q['灵剑星扩散伤害'], 'stellar', 'stellarSwirl')
   },
   {
     cons: 6,
@@ -39,7 +39,7 @@ export const details = [
     cons: 6,
     title: '满「整肃」6命翔风剑·变移灵剑星扩散伤害',
     params: { Stellar: true },
-    dmg: ({ attr, calc }, { basic }) => basic(1.6 * calc(attr.atk) * 200 / 100, '', 'stellarSwirl')
+    dmg: ({ attr, calc }, dmg) => dmg(1.6 * 200, 'stellar', 'stellarSwirl')
   }
 ]
 

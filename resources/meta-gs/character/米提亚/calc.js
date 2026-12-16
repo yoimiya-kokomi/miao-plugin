@@ -1,18 +1,18 @@
 export const details = [
   {
     title: '特殊重击·递变聚爆星超导伤害',
-    params: { cons_1: true, cons_2_2: true, Starsealed_Edict: true },
-    dmg: ({ attr, calc, talent }, { basic }) => basic(calc(attr.mastery) * talent.a['递变聚爆星超导伤害'] / 100, '', 'stellarConduct')
+    params: { cons_1: true, cons_2_2: true },
+    dmg: ({ attr, calc, talent }, { basic }) => basic(calc(attr.mastery) * talent.a['递变聚爆星超导伤害'] / 100, 'stellar', 'stellarConduct')
   },
   {
     title: 'E稳态炉心消耗递变信标伤害',
-    params: { skills_1: true, cons_2_1: true, cons_6: true, Starsealed_Edict: true },
-    dmg: ({ attr, calc, talent }, { basic }) => basic(calc(attr.mastery) * talent.e['稳态炉心消耗递变信标伤害'] / 100, '', 'stellarConduct')
+    params: { skills_1: true, cons_2_1: true, cons_6: true },
+    dmg: ({ attr, calc, talent }, { basic }) => basic(calc(attr.mastery) * talent.e['稳态炉心消耗递变信标伤害'] / 100, 'stellar', 'stellarConduct')
   },
   {
     title: '(单枚信标) E稳态炉心引爆伤害',
-    params: { skills_1: true, cons_2_1: true, cons_6: true, Starsealed_Edict: true },
-    dmg: ({ attr, calc, talent }, { basic }) => basic(calc(attr.mastery) * talent.e['稳态炉心引爆伤害'] / 100, '', 'stellarConduct')
+    params: { skills_1: true, cons_2_1: true, cons_6: true },
+    dmg: ({ attr, calc, talent }, { basic }) => basic(calc(attr.mastery) * talent.e['稳态炉心引爆伤害'] / 100, 'stellar', 'stellarConduct')
   },
   {
     title: '(稳态炉心) Q技能伤害',
@@ -27,14 +27,14 @@ export const details = [
   {
     cons: 4,
     title: '(稳态炉心) 4命追加星超导伤害',
-    params: { skills_1: true, cons_2_1: true, Starsealed_Edict: true },
-    dmg: ({ attr, calc }, { basic }) => basic(calc(attr.mastery) * 300 / 100, '', 'stellarConduct')
+    params: { skills_1: true, cons_2_1: true },
+    dmg: ({ attr, calc }, { basic }) => basic(calc(attr.mastery) * 300 / 100, 'stellar', 'stellarConduct')
   },
   {
     cons: 4,
     title: '(过载炉心) 4命追加星超导伤害',
-    params: { cons_2_2: true, Starsealed_Edict: true },
-    dmg: ({ attr, calc }, { basic }) => basic(calc(attr.mastery) * 300 / 100, '', 'stellarConduct')
+    params: { cons_2_2: true },
+    dmg: ({ attr, calc }, { basic }) => basic(calc(attr.mastery) * 300 / 100, 'stellar', 'stellarConduct')
   }
 ]
 
