@@ -45,7 +45,7 @@ export const mainAttr = 'atk,cpct,cdmg,mastery'
 export const buffs = [
   {
     check: ({ params }) => params.skills_1 === true,
-    title: '安娜斯塔夏天赋：施放元素战技极星圣裁后，获得「荣勋」：暴击伤害提升[cdmg]%，攻击力提升[atkPct]%，元素精通提升[mastery]',
+    title: '安娜丝塔夏天赋：施放元素战技极星圣裁后，获得「荣勋」：暴击伤害提升[cdmg]%，攻击力提升[atkPct]%，元素精通提升[mastery]',
     data: {
       cdmg: ({ cons }) => 3 * (cons >= 4 ? 12 * 1.3 : 12),
       atkPct: ({ cons }) => 3 * (cons >= 1 ? (cons >= 4 ? 15 * 1.3 : 15) : 0),
@@ -53,16 +53,16 @@ export const buffs = [
     }
   },
   {
-    title: '安娜斯塔夏天赋：基于安娜斯塔夏的攻击力，对队伍中角色造成的星超导/星扩散反应提升[fypct]%的基础伤害',
+    title: '安娜丝塔夏天赋：基于安娜斯塔夏的攻击力，对队伍中角色造成的星超导/星扩散反应提升[fypct]%的基础伤害',
     sort: 9,
     data: {
-      fypct: ({ attr, calc }) => Math.min(calc(attr.atk) / 100 * 0.7, 14) + 14
+      fypct: ({ attr, calc }) => Math.min(calc(attr.atk) / 100 * 0.7, 14)
     }
   },
   {
     cons: 2,
     check: ({ params }) => params.cons_2_1 === true,
-    title: '安娜斯塔夏2命：「慈爱」加护时，队伍中附近的所有角色造成的星烁反应伤害的暴击伤害提升[cdmg]%',
+    title: '安娜丝塔夏2命：「慈爱」加护时，队伍中附近的所有角色造成的星烁反应伤害的暴击伤害提升[cdmg]%',
     data: {
       cdmg: 50
     }
@@ -70,7 +70,7 @@ export const buffs = [
   {
     cons: 2,
     check: ({ params }) => params.cons_2_2 === true,
-    title: '安娜斯塔夏2命：「荣耀」加护时，普通攻击、元素爆发永夜将明、解封元素战技苍星圣敕·裁灭会造成原本[_multi]%的伤害',
+    title: '安娜丝塔夏2命：「荣耀」加护时，普通攻击、元素爆发永夜将明、解封元素战技苍星圣敕·裁灭会造成原本[_multi]%的伤害',
     data: {
       _multi: 130,
       multi: 30
@@ -78,7 +78,7 @@ export const buffs = [
   },
   {
     cons: 2,
-    title: '安娜斯塔夏2命：队伍中附近的所有角色造成的星烁反应伤害擢升[elevated]%',
+    title: '安娜丝塔夏2命：队伍中附近的所有角色造成的星烁反应伤害擢升[elevated]%',
     data: {
       elevated: 5
     }
@@ -86,7 +86,7 @@ export const buffs = [
   {
     cons: 6,
     check: ({ params }) => params.cons_6_1 === true,
-    title: '安娜斯塔夏6命：「慈爱」加护时，队伍中附近所有角色造成的星烁反应伤害擢升[elevated]%',
+    title: '安娜丝塔夏6命：「慈爱」加护时，队伍中附近所有角色造成的星烁反应伤害擢升[elevated]%',
     data: {
       elevated: 10
     }
@@ -94,7 +94,7 @@ export const buffs = [
   {
     cons: 6,
     check: ({ params }) => params.cons_6_2 === true,
-    title: '安娜斯塔夏6命：「荣耀」加护时，安娜丝塔夏造成的星烁反应伤害擢升[elevated]%',
+    title: '安娜丝塔夏6命：「荣耀」加护时，安娜丝塔夏造成的星烁反应伤害擢升[elevated]%',
     data: {
       elevated: 20
     }
