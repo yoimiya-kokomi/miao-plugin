@@ -1,6 +1,6 @@
-// 角色筛选与排序：星级 / 武器 / 元素 / 性别 / 体系 / 指定角色名，可任意组合
+// 角色筛选与排序：星级 / 武器 / 元素 / 地区 / 性别 / 体系 / 指定角色名，可任意组合
 
-export const FILTER_HINT = '可通过#角色 五星 雷系 女 魔导 钟离等筛选角色'
+export const FILTER_HINT = '支持星级、武器、元素、地区、性别、体系（星/月/魔导/夜魂/芒荒/芒性/荒性）与角色名组合，如：#角色 五星 璃月 女 钟离'
 
 const TRAVELER_IDS = new Set([10000005, 10000007, 20000000])
 const UID_REG = /^(?:18|[1-9])\d{8}$/
@@ -138,13 +138,19 @@ const SYSTEM_TITLES = {
   ousia: '荒性'
 }
 
+const REGION_ALIASES = {
+  其他: '其他',
+  其它: '其他',
+  异界: '其他'
+}
+
 const systemTagCache = new Map()
 
 function isTravelerId (id) {
   return TRAVELER_IDS.has(Number(id))
 }
 
-function getCharacterKey (id, character) {
+export function getCharacterKey (id, character) {
   if (character?.isTraveler || isTravelerId(id)) {
     return 'traveler'
   }
@@ -273,6 +279,13 @@ function getCategoryMatchOrder (category, avatar, character, filters, context) {
     }
     return best
   }
+  if (category === 'region') {
+    const region = typeof context?.getRegion === 'function'
+      ? context.getRegion(avatar, character)
+      : ''
+    const pos = filters.tokenOrder.region.get(region)
+    return pos === undefined ? Infinity : pos
+  }
   return Infinity
 }
 
@@ -316,16 +329,17 @@ function compareSortKeys (a, b) {
 /**
  * 解析筛选文本
  * @param {string} input 例如 "五星 雷系 女 魔导 钟离"
- * @param {{resolveCharacter?: (token: string) => any}} [options]
+ * @param {{resolveCharacter?: (token: string) => any, regionNames?: string[]}} [options]
  */
 export function parseFilters (input = '', options = {}) {
-  const { resolveCharacter } = options
+  const { resolveCharacter, regionNames = [] } = options
   const filters = {
     stars: new Set(),
     weapons: new Set(),
     elements: new Set(),
     genders: new Set(),
     systems: new Set(),
+    regions: new Set(),
     characters: new Map(),
     attrOrder: [],
     tokenOrder: {
@@ -334,6 +348,7 @@ export function parseFilters (input = '', options = {}) {
       element: new Map(),
       gender: new Map(),
       system: new Map(),
+      region: new Map(),
       character: new Map()
     },
     isAll: false,
@@ -417,6 +432,14 @@ export function parseFilters (input = '', options = {}) {
       recordAttr('system', filters.systems, SYSTEM_ALIASES[lower])
       continue
     }
+    if (REGION_ALIASES[token] !== undefined) {
+      recordAttr('region', filters.regions, REGION_ALIASES[token])
+      continue
+    }
+    if (regionNames.includes(token)) {
+      recordAttr('region', filters.regions, token)
+      continue
+    }
 
     if (typeof resolveCharacter === 'function' && !/^\d{5,}$/.test(token)) {
       const char = resolveCharacter(token)
@@ -458,6 +481,8 @@ export function parseFilters (input = '', options = {}) {
       attrLabels.push([...filters.genders].map(g => GENDER_TITLES[g]).join('/'))
     } else if (category === 'system') {
       attrLabels.push([...filters.systems].map(s => SYSTEM_TITLES[s]).join('/'))
+    } else if (category === 'region') {
+      attrLabels.push([...filters.regions].join('/'))
     }
   }
   const attrSummary = attrLabels.join(' ')
@@ -480,7 +505,7 @@ export function parseFilters (input = '', options = {}) {
  * @param {object} avatar miao 角色详情
  * @param {object} filters parseFilters 返回值
  * @param {object} character miao Character 模型
- * @param {object} [context] { wifeData, getGender, getSystems }
+ * @param {object} [context] { wifeData, getGender, getSystems, getRegion }
  */
 export function matchAvatar (avatar, filters, character, context) {
   if (!avatar) {
@@ -497,7 +522,7 @@ export function matchAvatar (avatar, filters, character, context) {
  * @param {object[]} avatars 角色列表（默认已按 miao 规则排序）
  * @param {object} filters parseFilters 返回值
  * @param {(avatar: object) => any} getCharacter 获取 miao Character 模型的方法
- * @param {object} [context] { wifeData, getGender, getSystems }
+ * @param {object} [context] { wifeData, getGender, getSystems, getRegion }
  * @returns {object[]}
  */
 export function filterAndSortAvatars (avatars, filters, getCharacter, context) {
