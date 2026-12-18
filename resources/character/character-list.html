@@ -9,16 +9,21 @@
 
 {{block 'main'}}
 <div class="head-box type">
-  <div class="title">{{pageTitle}}<span>共{{avatars.length}}名角色</span></div>
+  <div class="title">{{pageTitle}}<span>共{{ownedCount}}<small class="total-count">/{{totalCount}}</small>名角色</span><small class="gold-count">共{{goldCount}}金，{{limitedGoldCount}}限定金</small></div>
   <div class="uid">UID:{{uid}}</div>
 </div>
 <div class="info_box">
   <div class="cont">
-    <div class="cont-title">{{filterTitle}}<span>{{filterHint}}</span></div>
+    <div class="cont-title">
+      <div class="filter-title">{{filterTitle}}</div>
+      <div class="filter-hint">{{filterHint}}</div>
+    </div>
     <div class="cont-body">
       <div class="char-grid">
         {{each avatars avatar idx}}
-        <% include(_tpl_path+'/avatar-card.html', [avatar,{_res_path, cardType:'mini'}]) %>
+        <div class="char-item{{avatar.isUnowned ? ' is-unowned' : ''}}">
+          <% include(_tpl_path+'/avatar-card.html', [avatar,{_res_path, cardType:'mini'}]) %>
+        </div>
         {{/each}}
       </div>
     </div>
@@ -26,8 +31,14 @@
   <div class="cont abyss-notice">
     <div class="cont-body">
       <ul class="cont-msg">
-        <li>每个角色展示等级、命座、天赋、武器与圣遗物；如需更新请使用 <strong>#更新面板</strong> 或 <strong>#练度统计</strong>。</li>
-        <li>数据更新时间：{{updateText}}</li>
+        {{if hasArtiFilter}}
+        <li>主词条筛选依据为喵喵通用圣遗物评分规则（该部位主词条权重满分），不含特定武器或套装动态变体。</li>
+        {{/if}}
+        {{if hasRoleFilter}}
+        <li>治疗/护盾/减抗/减防依据角色技能、固有天赋及已拥有角色当前命座提取（未拥有角色按 0 命判定）。</li>
+        {{/if}}
+        <li>金数仅统计当前筛选结果中已拥有的五星角色与已装备五星武器，不含免费获取及背包未装备武器。</li>
+        <li>数据更新时间：{{updateText}}；如需更新请使用 <strong>#更新面板</strong> 或 <strong>#练度统计</strong>。</li>
       </ul>
     </div>
   </div>

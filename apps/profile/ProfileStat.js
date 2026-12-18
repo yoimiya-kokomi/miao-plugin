@@ -1,5 +1,6 @@
-import { Common, Cfg } from '#miao'
-import { MysApi, Player, Character } from '#miao.models'
+import { Common, Cfg, Meta } from '#miao'
+import { MysApi, Player, Character, Material } from '#miao.models'
+import { FILTER_HINT, filterAndSortAvatars, getRegionNames, parseFilters } from './CharacterFilter.js'
 import moment from '../../components/Moment.js'
 import lodash from 'lodash'
 import fetch from 'node-fetch'
@@ -646,12 +647,13 @@ const ProfileStat = {
   // 渲染
   // mode stat:练度统计 avatar:角色列表 talent:天赋统计
   async render (e, mode = 'stat', isRole = false) {
-    let game = /星铁/.test(e.msg) ? 'sr' : 'gs'
+    const rawMsg = (e.original_msg || e.msg || '').trim()
+    let game = /星铁/.test(rawMsg) || rawMsg.startsWith('*') ? 'sr' : 'gs'
     e.isSr = game === 'sr'
     e.game = game
 
     // 缓存时间，单位小时
-    let msg = e.msg.replace(/#星铁|#/, '').trim()
+    let msg = rawMsg.replace(/#星铁|#/, '').trim()
     if (msg === '角色统计' || msg === '武器统计') {
       // 暂时避让一下抽卡分析的关键词
       return false
@@ -659,6 +661,33 @@ const ProfileStat = {
 
     if (/天赋|技能/.test(msg)) {
       mode = 'talent'
+    }
+
+    let customFilters = null
+    if (mode === 'stat' && !isRole) {
+      if (e.isSr) {
+        if (/^(?:#星铁|\*)(?:面板|喵喵)?练度统计\s+/.test(rawMsg) && !/^(?:#星铁|\*)(?:面板|喵喵)?练度统计\s+[0-9\s]+$/.test(rawMsg)) {
+          return false
+        }
+      } else {
+        const statFilterMatch = /^#(?:原神)?(?:(?:面板|喵喵)?练度(?:统计|汇总|列表)|角色列表)\s+([\s\S]+)$/.exec(rawMsg)
+        if (statFilterMatch) {
+          const filters = parseFilters(statFilterMatch[1].trim(), {
+            resolveCharacter: token => Character.get(token, 'gs'),
+            regionNames: getRegionNames(Material)
+          })
+          if (!filters.hasFilter && !filters.isAll) {
+            if (filters.unknown.length) {
+              return false
+            }
+          } else if (filters.unknown.length) {
+            e.reply(`无法识别的筛选条件：${filters.unknown.join('、')}\n${FILTER_HINT}`)
+            return true
+          } else {
+            customFilters = filters
+          }
+        }
+      }
     }
 
     let mys = await MysApi.init(e)
@@ -760,10 +789,26 @@ const ProfileStat = {
 
       avatarRet = ProfileStat.mergeStart(avatarRet, initialCharacterIds)
       filterFunc = ProfileStat.getRoleFilterFunc(e, elements, invitationCharacterIds)
+      avatarRet = lodash.filter(avatarRet, filterFunc)
+    } else if (customFilters) {
+      if (customFilters.hasFilter) {
+        const wifeData = Meta.getMeta('gs', 'char')?.wifeData
+        const usefulAttr = Meta.getMeta('gs', 'arti')?.usefulAttr
+        avatarRet = filterAndSortAvatars(
+          avatarRet,
+          customFilters,
+          avatar => Character.get({ id: avatar.id, elem: avatar.elem }, 'gs') || Character.get(avatar.id, 'gs'),
+          { wifeData, usefulAttr, Material }
+        )
+        if (avatarRet.length === 0) {
+          e.reply(`没有找到符合筛选条件的角色：${customFilters.summary}`)
+          return true
+        }
+      }
     } else {
       filterFunc = ProfileStat.getFilterFunc(e)
+      avatarRet = lodash.filter(avatarRet, filterFunc)
     }
-    avatarRet = lodash.filter(avatarRet, filterFunc)
 
     let now = moment(new Date())
     if (now.hour() < 4) {
@@ -817,6 +862,9 @@ const ProfileStat = {
       face,
       mode,
       week,
+      filterSummary: customFilters?.hasFilter ? customFilters.summary : '',
+      hasArtiFilter: Boolean(customFilters?.hasArtiFilter),
+      hasRoleFilter: Boolean(customFilters?.hasRoleFilter),
       avatars: avatarRet,
       game
     }, { e, scale: 1.4, retType: 'base64' })

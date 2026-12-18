@@ -1,3 +1,42 @@
+.head-box .title {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+
+.head-box .uid {
+  flex: none;
+  width: auto;
+  padding-left: 16px;
+}
+
+.head-box .title .total-count,
+.head-box .title .gold-count {
+  color: #c0c0c0;
+  font-size: 20.5px;
+  font-weight: normal;
+}
+
+.head-box .title .total-count {
+  margin: 0 2px;
+}
+
+.head-box .title .gold-count {
+  margin-left: 16px;
+}
+
+.cont-title .filter-title {
+  line-height: 1.4;
+}
+
+.cont-title .filter-hint {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #aaa;
+  font-weight: normal;
+}
+
 .char-grid {
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
@@ -6,4 +45,25 @@
 
 .char-grid .avatar-card {
   margin: 4.5px 0;
+}
+
+/* 未拥有角色：半透明，隐藏等级与命座，保留初始 1/1/1 天赋与装备占位 */
+.char-grid .char-item.is-unowned .avatar-card {
+  opacity: 0.55;
+}
+
+.char-grid .char-item.is-unowned .level-number,
+.char-grid .char-item.is-unowned .cons,
+.char-grid .char-item.is-unowned .equipment-note {
+  display: none;
+}
+
+.char-grid .char-item.is-unowned .equipment-placeholder {
+  align-items: center;
+}
+
+.char-grid .char-item.is-unowned .equipment-placeholder img {
+  width: 80%;
+  height: 80%;
+  margin-top: 0;
 }
