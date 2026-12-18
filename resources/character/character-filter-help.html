@@ -1,0 +1,64 @@
+{{extend defaultLayout}}
+
+{{block 'css'}}
+<link rel="stylesheet" type="text/css" href="{{_res_path}}/stat/common.css?v=1.0"/>
+<link rel="stylesheet" type="text/css" href="{{_res_path}}/stat/abyss-summary.css?v=1.0"/>
+<link rel="stylesheet" type="text/css" href="{{_res_path}}/character/character-filter-help.css?v=1.0"/>
+{{/block}}
+
+{{block 'main'}}
+<div class="head-box type">
+  <div class="title">#角色筛选帮助<span> </span></div>
+</div>
+<div class="info_box filter-help">
+  <div class="cont">
+    <div class="cont-title">入口指令<span>多个条件可用空格、逗号、顿号、斜杠或 + 分隔</span></div>
+    <div class="help-table cols-2">
+      {{each entries item idx}}
+      {{if idx % 2 === 0}}<div class="tr">{{/if}}
+        <div class="td">
+          <strong class="item-cmd">{{item.cmd}}</strong>
+          <span class="item-desc">{{item.desc}}</span>
+        </div>
+      {{if idx % 2 === 1 || idx === entries.length - 1}}</div>{{/if}}
+      {{/each}}
+    </div>
+  </div>
+
+  <div class="cont">
+    <div class="cont-title">支持的筛选条件<span>不同类别为“且（AND）”，同一类别多个值为“或（OR）”，角色名为“并集加入”</span></div>
+    <div class="help-table dim-table">
+      {{each dimensions dim}}
+      <div class="tr">
+        <div class="th">{{dim.name}}</div>
+        <div class="td">{{dim.values}}</div>
+      </div>
+      {{/each}}
+    </div>
+  </div>
+
+  <div class="cont">
+    <div class="cont-title">组合与排序示例<span>发生筛选时按条件顺序分组排序</span></div>
+    <div class="help-table cols-2">
+      {{each examples ex idx}}
+      {{if idx % 2 === 0}}<div class="tr">{{/if}}
+        <div class="td">
+          <strong class="item-cmd">{{ex.cmd}}</strong>
+          <span class="item-desc">{{ex.desc}}</span>
+        </div>
+      {{if idx % 2 === 1 || idx === examples.length - 1}}</div>{{/if}}
+      {{/each}}
+    </div>
+  </div>
+
+  <div class="cont abyss-notice">
+    <div class="cont-body">
+      <ul class="cont-msg">
+        <li>主词条筛选依据为喵喵通用圣遗物评分规则（该部位主词条权重满分），不含特定武器或套装动态变体。</li>
+        <li>治疗/护盾/减抗/减防依据角色技能、固有天赋及已拥有角色当前命座提取（未拥有角色按 0 命判定）。</li>
+        <li>金数仅统计当前筛选结果中已拥有的五星角色与已装备五星武器，不含免费获取及背包未装备武器。</li>
+      </ul>
+    </div>
+  </div>
+</div>
+{{/block}}

@@ -1,24 +1,10 @@
 import { Common, Meta, Cfg } from '#miao'
 import { MysApi, Player, Character, Material } from '#miao.models'
-import { FILTER_HINT, filterAndSortAvatars, parseFilters, getCharacterKey } from './CharacterFilter.js'
+import { FILTER_HINT, filterAndSortAvatars, parseFilters, getCharacterKey, getRegionNames } from './CharacterFilter.js'
 
 const CMD_PARSE = /^#((?:原神|喵喵)?角色)\s+([\s\S]+)$/
 const WEAPON_TYPES = ['sword', 'claymore', 'polearm', 'bow', 'catalyst']
 const MANEKIN_IDS = new Set([10000117, 10000118])
-
-// 天赋书地区与实际归属不一致的角色修正（其余角色自动由天赋书所属地区推导）
-const REGION_OVERRIDE = {
-  10000033: '至冬', // 达达利亚
-  10000047: '稻妻', // 枫原万叶
-  10000116: '挪德卡莱', // 伊涅芙
-  10000005: '其他', // 空
-  10000007: '其他', // 荧
-  20000000: '其他', // 旅行者
-  10000062: '其他', // 埃洛伊
-  10000114: '其他', // 丝柯克
-  10000117: '其他', // 奇偶·男性
-  10000118: '其他' // 奇偶·女性
-}
 
 // 不计入金卡数量的免费获取角色/武器；后续新增可直接在对应数组追加
 // 角色按名称精确匹配，或按“名称·后缀”前缀匹配（如“奇偶”）；“旅行者”匹配所有旅行者形态
@@ -99,46 +85,6 @@ function calcGoldStats (avatars) {
   return { goldCount, limitedGoldCount }
 }
 
-let regionNamesCache = null
-const characterRegionCache = new Map()
-
-function getRegionNames () {
-  if (!regionNamesCache?.length) {
-    const names = new Set()
-    Material.forEach('talent', (material) => {
-      if (material.city) {
-        names.add(material.city)
-      }
-    })
-    if (names.size > 0) {
-      names.add('其他')
-      regionNamesCache = [...names]
-    } else {
-      return ['其他']
-    }
-  }
-  return regionNamesCache
-}
-
-function getCharacterRegion (avatar, character) {
-  const numId = Number(character?.id ?? avatar?.id)
-  if (REGION_OVERRIDE[numId] !== undefined) {
-    return REGION_OVERRIDE[numId]
-  }
-  if (character?.isTraveler) {
-    return '其他'
-  }
-  if (!Number.isNaN(numId) && characterRegionCache.has(numId)) {
-    return characterRegionCache.get(numId)
-  }
-  const talent = character?.materials?.talent
-  const city = talent ? (Material.get(talent, 'gs')?.city || '') : ''
-  if (!Number.isNaN(numId) && city) {
-    characterRegionCache.set(numId, city)
-  }
-  return city
-}
-
 function getUnownedDedupKey (char) {
   const numId = Number(char.id)
   if (MANEKIN_IDS.has(numId)) {
@@ -174,6 +120,70 @@ function toUnownedAvatar (char) {
 }
 
 const CharacterList = {
+  async help (e) {
+    const regions = getRegionNames(Material)
+      .map(r => r === '其他' ? '其他（异界）' : r)
+      .join(' / ')
+
+    const entries = [
+      {
+        cmd: '#角色 <筛选条件>',
+        desc: '展示符合筛选条件（含未拥有）的角色。（亦可用#喵喵角色）'
+      },
+      {
+        cmd: '#角色 全部',
+        desc: '展示全部自机角色（单独发 #角色 是旧版总览页）'
+      },
+      {
+        cmd: '#练度统计 <筛选条件>',
+        desc: '为原 #练度统计 增加更多可选的筛选维度（亦可用#角色列表）'
+      },
+      {
+        cmd: '附带 UID 查询',
+        desc: '筛选指令中可指定UID，如 #角色 123456789 火 水 钟离'
+      }
+    ]
+
+    const dimensions = [
+      { name: '星级', values: '五星 / 5星 / 五 / 5、四星 / 4星 / 四 / 4' },
+      { name: '武器类型', values: '单手剑（剑）、双手剑（大剑）、长柄武器（长柄 / 长枪 / 枪）、弓、法器' },
+      { name: '元素类型', values: '风 / 岩 / 雷 / 草 / 水 / 火 / 冰（可加“系”或“元素”）' },
+      { name: '地区归属', values: regions },
+      { name: '性别 / 体型', values: '男（男性 / 男生）、女（女性 / 女生）；萝莉' },
+      { name: '机制体系', values: '星体系（星烁 / 星耀 / 极星）、月体系（月兆 / 月曜）、魔导（魔导体系）、夜魂（夜魂体系）、芒荒（始基力）、芒性（芒）、荒性（荒）' },
+      { name: '生存能力', values: '治疗（奶 / 奶妈）、护盾（盾 / 盾辅）' },
+      { name: '削弱能力', values: '减抗、减防' },
+      { name: '圣遗物 · 沙漏', values: '生命沙、攻击沙、防御沙、精通沙、充能沙（可加“漏”）' },
+      { name: '圣遗物 · 杯子', values: '生命杯、攻击杯、防御杯、精通杯、属伤杯（元素杯 / 增伤杯）、物伤杯、七元素伤杯（如 冰伤杯 / 冰杯、火伤杯 / 火杯…）' },
+      { name: '圣遗物 · 头冠', values: '生命头、攻击头、防御头、精通头、治疗头、暴击头、暴伤头（爆伤头）、双暴头（双爆头）（可加“冠”）' },
+      { name: '指定角色名', values: '任意原神角色官名或喵喵别名（如 雷神、万叶、草神、旅行者、草主）；与上述条件取并集额外加入' }
+    ]
+
+    const examples = [
+      { cmd: '#角色 冰 水 火 钟离 万叶', desc: '用来查看剧诗元素 + 特邀角色' },
+      { cmd: '#角色 生命头  /  #角色 冰伤杯', desc: '刷出胚子时，查看适配角色' },
+      { cmd: '#角色 生命沙 生命杯 生命头', desc: '跨部位取交集，筛选「生生生」全生命配装角色' },
+      { cmd: '#角色 奶 减抗  /  #角色 盾 减抗', desc: '筛选兼具生存与减抗能力的辅助（含当前账号已解锁命座）' },
+      { cmd: '#角色 奶 盾  /  #角色 减抗 减防', desc: '同类别取并集，有奶或者有盾的角色' },
+      { cmd: '#练度统计 女 星体系', desc: '采用明细表格对比符合条件角色的练度、好感与圣遗物评分' }
+    ]
+
+    const imgBase64 = await Common.render('character/character-filter-help', {
+      save_id: 'character-filter-help',
+      entries,
+      dimensions,
+      examples
+    }, { e, scale: 1.4, retType: 'base64' })
+
+    if (!imgBase64) {
+      e.reply('角色筛选帮助图片生成失败，请稍后重试')
+      return true
+    }
+
+    await e.reply(imgBase64)
+    return true
+  },
+
   async render (e) {
     const rawMsg = (e.original_msg || e.msg || '').trim()
     if (e.isSr || /星铁/.test(rawMsg) || rawMsg.startsWith('*')) {
@@ -189,7 +199,7 @@ const CharacterList = {
     const filterText = (cmdMatch[2] || '').trim()
     const filters = parseFilters(filterText, {
       resolveCharacter: token => Character.get(token, 'gs'),
-      regionNames: getRegionNames()
+      regionNames: getRegionNames(Material)
     })
 
     // 纯数字（如 #角色 123456789）或完全无法识别的非筛选词，交给原有 avatarList 或其他插件处理
@@ -228,6 +238,8 @@ const CharacterList = {
     }
 
     const wifeData = Meta.getMeta('gs', 'char')?.wifeData
+    const usefulAttr = Meta.getMeta('gs', 'arti')?.usefulAttr
+    const filterContext = { wifeData, usefulAttr, Material }
     const ownedKeys = new Set(avatars.map(avatar => getCharacterKey(avatar.id, avatar)))
 
     if (filters.hasFilter) {
@@ -235,7 +247,7 @@ const CharacterList = {
         avatars,
         filters,
         avatar => Character.get({ id: avatar.id, elem: avatar.elem }, 'gs') || Character.get(avatar.id, 'gs'),
-        { wifeData, getRegion: getCharacterRegion }
+        filterContext
       )
     }
 
@@ -259,7 +271,7 @@ const CharacterList = {
     // 未拥有角色基础顺序：五星在前、四星在后；有筛选时再按与已拥有区一致的筛选条件排序，最后对同组角色去重
     unowned.sort((a, b) => (Number(b.star) || 0) - (Number(a.star) || 0))
     const filteredUnowned = filters.hasFilter
-      ? filterAndSortAvatars(unowned, filters, char => char, { wifeData, getRegion: getCharacterRegion })
+      ? filterAndSortAvatars(unowned, filters, char => char, filterContext)
       : unowned
 
     const seenUnowned = new Set()
@@ -300,6 +312,8 @@ const CharacterList = {
       pageTitle,
       filterTitle: filters.title,
       filterHint: FILTER_HINT,
+      hasArtiFilter: filters.hasArtiFilter,
+      hasRoleFilter: filters.hasRoleFilter,
       updateText
     }, { e, scale: 1.2, retType: 'base64' })
 

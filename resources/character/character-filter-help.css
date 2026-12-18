@@ -1,0 +1,94 @@
+body,
+.container {
+  width: 800px;
+}
+
+.head-box .title {
+  width: 100%;
+  font-size: 42px;
+}
+
+.head-box .title span {
+  font-size: 24px;
+}
+
+.filter-help .cont-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 20px;
+  padding: 12px 18px;
+}
+
+.filter-help .cont-title span {
+  font-size: 14px;
+  color: #b8b8b8;
+  font-weight: normal;
+}
+
+.filter-help .help-table {
+  display: table;
+  width: 100%;
+  border-collapse: collapse;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.filter-help .help-table .tr {
+  display: table-row;
+}
+
+.filter-help .help-table .tr:nth-child(even) {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.filter-help .help-table .th,
+.filter-help .help-table .td {
+  display: table-cell;
+  vertical-align: middle;
+  box-shadow: 0 0 1px 0 rgba(255, 255, 255, 0.18) inset;
+}
+
+.filter-help .help-table.cols-2 .td {
+  width: 50%;
+  padding: 12px 18px;
+  vertical-align: top;
+}
+
+.filter-help .item-cmd {
+  display: block;
+  color: #d3bc8e;
+  font-size: 18px;
+  font-weight: normal;
+  line-height: 1.45;
+}
+
+.filter-help .item-desc {
+  display: block;
+  margin-top: 4px;
+  color: #e2e2e2;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.filter-help .dim-table .th {
+  width: 144px;
+  padding: 10px 16px;
+  text-align: right;
+  color: #d3bc8e;
+  font-size: 16px;
+  background: rgba(0, 0, 0, 0.35);
+  white-space: nowrap;
+}
+
+.filter-help .dim-table .td {
+  padding: 10px 16px;
+  color: #f0f0f0;
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+.filter-help .abyss-notice .cont-msg {
+  font-size: 14.5px;
+  line-height: 1.65;
+}

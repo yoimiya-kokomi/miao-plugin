@@ -35,7 +35,7 @@
 
 <div class="head-box">
   <div class="title">{{isSr?'*':'#'}}面板练度统计</div>
-  <div class="label">UID:{{uid}} 共{{avatars.length}}名角色</div>
+  <div class="label">UID:{{uid}}{{if filterSummary}} · {{filterSummary}}{{/if}} 共{{avatars.length}}名角色</div>
 </div>
 <div id="profile-stat">
   <div class="cont">
@@ -172,6 +172,16 @@
       {{/if}}
       {{else}}
       未绑定CK或CK失效，信息可能不完全。发送<strong>#体力帮助</strong>查看CK绑定方法，发送<strong>{{isSr?'*':'#'}}更新面板</strong>更新游戏内角色展柜信息
+      {{/if}}
+      {{if hasArtiFilter}}
+      <div>
+        圣遗物主词条筛选依据为喵喵通用圣遗物评分规则。
+      </div>
+      {{/if}}
+      {{if hasRoleFilter}}
+      <div>
+        治疗/护盾/减抗/减防依据角色技能、固有天赋及已拥有角色当前命座提取（未拥有角色按 0 命判定）。
+      </div>
       {{/if}}
     </div>
 
