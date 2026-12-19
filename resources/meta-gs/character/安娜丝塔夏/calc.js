@@ -45,15 +45,15 @@ export const mainAttr = 'atk,cpct,cdmg,mastery'
 export const buffs = [
   {
     check: ({ params }) => params.skills_1 === true,
-    title: '安娜丝塔夏天赋：施放元素战技极星圣裁后，获得「荣勋」：暴击伤害提升[cdmg]%，攻击力提升[atkPct]%，元素精通提升[mastery]',
+    title: '安娜丝塔夏天赋：（默认2冰2雷）施放元素战技极星圣裁后，暴击伤害提升[cdmg]%，攻击力提升[atkPct]%，元素精通提升[mastery]',
     data: {
-      cdmg: ({ cons }) => 3 * (cons >= 4 ? 12 * 1.3 : 12),
-      atkPct: ({ cons }) => 3 * (cons >= 1 ? (cons >= 4 ? 15 * 1.3 : 15) : 0),
-      mastery: ({ cons }) => 3 * (cons >= 1 ? (cons >= 4 ? 60 * 1.3 : 60) : 0),
+      cdmg: ({ cons }) => 4 * (cons >= 4 ? 12 * 1.3 : 12),
+      atkPct: ({ cons, params }) => (params.cryoNums || 2) * (cons >= 1 ? (cons >= 4 ? 15 * 1.3 : 15) : 0),
+      mastery: ({ cons, params }) => (params.electroNums || 2) * (cons >= 1 ? (cons >= 4 ? 60 * 1.3 : 60) : 0),
     }
   },
   {
-    title: '安娜丝塔夏天赋：基于安娜斯塔夏的攻击力，对队伍中角色造成的星超导/星扩散反应提升[fypct]%的基础伤害',
+    title: '安娜丝塔夏天赋：基于攻击力，对队伍中角色造成的星超导/星扩散反应提升[fypct]%的基础伤害',
     sort: 9,
     data: {
       fypct: ({ attr, calc }) => Math.min(calc(attr.atk) / 100 * 0.7, 14)
@@ -86,7 +86,7 @@ export const buffs = [
   {
     cons: 6,
     check: ({ params }) => params.cons_6_1 === true,
-    title: '安娜丝塔夏6命：「慈爱」加护时，队伍中附近所有角色造成的星烁反应伤害擢升[elevated]%',
+    title: '安娜丝塔夏6命：「慈爱」加护时，造成的星烁反应伤害擢升[elevated]%',
     data: {
       elevated: 10
     }
@@ -94,7 +94,7 @@ export const buffs = [
   {
     cons: 6,
     check: ({ params }) => params.cons_6_2 === true,
-    title: '安娜丝塔夏6命：「荣耀」加护时，安娜丝塔夏造成的星烁反应伤害擢升[elevated]%',
+    title: '安娜丝塔夏6命：「荣耀」加护时，造成的星烁反应伤害擢升[elevated]%',
     data: {
       elevated: 20
     }
