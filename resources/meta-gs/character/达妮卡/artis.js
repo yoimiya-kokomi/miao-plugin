@@ -13,9 +13,10 @@ export default function ({ cons, attr, def }) {
   }
   if (attr.cpct * 2 + attr.cdmg >= 240) {
     title.push('战斗')
+    particularAttr.atk = 75
     particularAttr.cpct = 100
     particularAttr.cdmg = 100
-    particularAttr.mastery = 60
+    particularAttr.mastery = 75
   }
   if (title.length > 0) {
     return def(particularAttr, title)

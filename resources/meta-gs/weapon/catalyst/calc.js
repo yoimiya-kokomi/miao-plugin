@@ -328,9 +328,14 @@ export default function (step, staticStep) {
       }
     }],
     秘星典谕: [staticStep('cdmg', 24), {
-      title: '满buff时，元素精通提升[mastery]点，星超导反应的暴击伤害提升[stellarCdmg]%',
+      title: '满buff时，元素精通提升[mastery]点',
       refine: {
-        mastery: step(48 + 24 * 3),
+        mastery: step(48 + 24 * 3)
+      }
+    }, {
+      check: ({ element }) => ['冰', '雷'].includes(element),
+      title: '满buff时，星超导反应的暴击伤害提升[stellarCdmg]%',
+      refine: {
         stellarCdmg: step(12 * 3)
       }
     }],

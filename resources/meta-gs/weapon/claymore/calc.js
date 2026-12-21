@@ -266,6 +266,20 @@ export default function (step, staticStep) {
       refine: {
         atkPct: step(16)
       }
+    }],
+    炎烈狮牙: {
+      title: '装备者处于队伍后台至少5秒后，攻击力提高[atkPct]%',
+      refine: {
+        atkPct: step(20)
+      }
+    },
+    春潮: [staticStep('atkPct', 16), {
+      check: ({ element }) => ['雷'].includes(element),
+      title: '满buff时，攻击力额外提高[atkPct]%，星超导反应伤害提升[stellarConduct]%',
+      refine: {
+        atkPct: step(16),
+        stellarConduct: step(40)
+      }
     }]
   }
 }
