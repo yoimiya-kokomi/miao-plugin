@@ -40,13 +40,13 @@ export const details = [
     params: { protect_2: true },
     dmg: ({ attr, calc, cons, talent }) => {
       return {
-        avg: Math.min((calc(attr.atk) * talent.q['攻击力加成比例'] / 100) * (cons >= 1 ? 2 : 1), talent.q['攻击力加成上限'])
+        avg: Math.min((calc(attr.atk) * talent.q['攻击力加成比例'] / 100) * (cons >= 1 ? 2 : 1), talent.q['攻击力加成上限'] * (cons >= 1 ? 2 : 1))
       }
     }
   }
 ]
 
-export const defDmgIdx = 6
+export const defDmgIdx = 3
 export const mainAttr = 'atk,cpct,cdmg,mastery'
 
 export const buffs = [
