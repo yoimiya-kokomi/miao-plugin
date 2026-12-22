@@ -1,6 +1,7 @@
 import lodash from 'lodash'
 import Plugin from './common/Plugin.js'
 import { Version, MiaoError } from '#miao'
+import { resolveTextTarget } from './TextTarget.js'
 
 class App {
   constructor (cfg) {
@@ -39,7 +40,10 @@ class App {
         })
       }
 
-      accept (e) {
+      async accept (e) {
+        if (await resolveTextTarget(e) === 'stop') {
+          return 'return'
+        }
         e.original_msg = e.original_msg || e.msg
         for (let idx = 0; idx < check.length; idx++) {
           if (check[idx](e, e.original_msg) === true) {
