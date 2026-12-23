@@ -15,9 +15,9 @@ const UID_REG = /^(?:18|[1-9])\d{8}$/
 
 const RESERVED_NAMES = new Set(['详细', '卡片', '紧凑', '精简', '全部', '确认', '列表', '查看', '对比', '还原', '删除', '移除', '清除', '帮助', '说明'])
 
-const SAVE_REG = /^#(?:原神)?(?:保存|创建|新建)?(?:圣遗物|配装|装备)快照(?:\s+([\s\S]+))?$/
-const DIFF_REG = /^#(?:原神)?(?:(?:圣遗物|配装|装备)?快照对比|(?:对比|还原)(?:圣遗物|配装|装备)?快照)(?:\s+([\s\S]+))?$/
-const DEL_REG = /^#(?:原神)?(?:删除|移除|清除)(全部)?(?:圣遗物|配装|装备)?快照(?:\s+([\s\S]+))?$/
+const SAVE_REG = /^#(?:原神)?(?:保存|创建|新建)?(?:配装|装备)快照(?:\s+([\s\S]+))?$/
+const DIFF_REG = /^#(?:原神)?(?:(?:配装|装备)?快照对比|(?:对比|还原)(?:配装|装备)?快照)(?:\s+([\s\S]+))?$/
+const DEL_REG = /^#(?:原神)?(?:删除|移除|清除)(全部)?(?:配装|装备)?快照(?:\s+([\s\S]+))?$/
 
 Data.createDir(SNAPSHOT_DIR, 'root')
 
@@ -116,11 +116,18 @@ function getLatestLocalPanelTime (player) {
   return latest
 }
 
+function isAutoSnapshot (snap) {
+  if (typeof snap?.isAuto === 'boolean') {
+    return snap.isAuto
+  }
+  return Boolean(snap?.autoNamed)
+}
+
 function countSnapshotPools (snapshots) {
   let manualCount = 0
   let autoCount = 0
   for (const snap of snapshots) {
-    if (snap?.autoNamed) autoCount++
+    if (isAutoSnapshot(snap)) autoCount++
     else manualCount++
   }
   return { manualCount, autoCount }
@@ -137,15 +144,19 @@ function buildListRenderData (uid, snapshots, currentPanelTime) {
     autoCount,
     count: snapshots.length,
     currentPanelTimeText: formatTime(currentPanelTime),
-    snapshots: snapshots.map((snap, idx) => ({
-      index: idx + 1,
-      isLatest: idx === 0,
-      name: snap.name,
-      autoNamed: Boolean(snap.autoNamed),
-      createdAtText: formatTime(snap.createdAt),
-      panelUpdatedAtText: formatTime(snap.panelUpdatedAt),
-      avatarCount: Number(snap.avatarCount) || Object.keys(snap.avatars || {}).length
-    }))
+    snapshots: snapshots.map((snap, idx) => {
+      const auto = isAutoSnapshot(snap)
+      return {
+        index: idx + 1,
+        isLatest: idx === 0,
+        name: snap.name,
+        isAuto: auto,
+        autoNamed: auto,
+        createdAtText: formatTime(snap.createdAt),
+        panelUpdatedAtText: formatTime(snap.panelUpdatedAt),
+        avatarCount: Number(snap.avatarCount) || Object.keys(snap.avatars || {}).length
+      }
+    })
   }
 }
 
@@ -388,7 +399,7 @@ const ArtifactSnapshot = {
         let oldestAutoIdx = -1
         let oldestTime = Infinity
         snapshots.forEach((s, idx) => {
-          if (s?.autoNamed) {
+          if (isAutoSnapshot(s)) {
             const t = Number(s.createdAt) || 0
             if (t < oldestTime) {
               oldestTime = t
@@ -404,6 +415,7 @@ const ArtifactSnapshot = {
       snapshots.unshift({
         id: `${now}-${Math.random().toString(36).slice(2, 6)}`,
         name: snapName,
+        isAuto: true,
         autoNamed: true,
         createdAt: now,
         panelUpdatedAt: preSnapshot.panelUpdatedAt,
@@ -430,7 +442,7 @@ const ArtifactSnapshot = {
 
     const rawArg = (match[1] || '').trim()
 
-    // 兼容空格子指令写法，如 #圣遗物快照 列表 / #圣遗物快照 对比 1 / #圣遗物快照 删除 2
+    // 兼容空格子指令写法，如 #保存装备快照 列表 / #装备快照 对比 1 / #装备快照 删除 2
     if (/^(?:列表|查看)$/.test(rawArg)) {
       return await ArtifactSnapshot.list(e)
     }
@@ -465,11 +477,11 @@ const ArtifactSnapshot = {
 
     const now = Date.now()
     let snapName = rawArg.replace(/[\r\n]+/g, ' ').trim()
-    let autoNamed = false
+    let unnamed = false
 
     if (!snapName) {
       snapName = formatAutoName(now)
-      autoNamed = true
+      unnamed = true
     } else {
       if (/^#?\d+$/.test(snapName)) {
         e.reply('快照名称不能为纯数字，请换一个名称，如：#保存装备快照 幽境危战前')
@@ -487,29 +499,28 @@ const ArtifactSnapshot = {
 
     const store = readSnapshotStore(uid)
     const snapshots = store.snapshots
-    const existingIdx = snapshots.findIndex(s => s.name === snapName)
 
-    // 自动命名碰撞时（同一分钟内连续保存），自动附加秒数避免重名
-    if (autoNamed && existingIdx !== -1) {
+    // 未指定名称时按时间命名，同分钟碰撞自动附加秒数避免重名；仍归入手动快照池
+    if (unnamed && snapshots.some(s => s.name === snapName)) {
       snapName = moment(new Date(now)).format('MM-DD HH:mm:ss')
       let seq = 2
-      const baseAutoName = snapName
+      const baseName = snapName
       while (snapshots.some(s => s.name === snapName)) {
-        snapName = `${baseAutoName}(${seq++})`
+        snapName = `${baseName}(${seq++})`
       }
     }
 
-    const finalExistingIdx = snapshots.findIndex(s => !s.autoNamed && s.name === snapName)
-    const isOverwrite = !autoNamed && finalExistingIdx !== -1
-    const { manualCount, autoCount } = countSnapshotPools(snapshots)
+    const finalExistingIdx = snapshots.findIndex(s => !isAutoSnapshot(s) && s.name === snapName)
+    const isOverwrite = !unnamed && finalExistingIdx !== -1
+    const { manualCount } = countSnapshotPools(snapshots)
 
-    if (!autoNamed && !isOverwrite && snapshots.some(s => s.autoNamed && s.name === snapName)) {
+    if (!unnamed && !isOverwrite && snapshots.some(s => isAutoSnapshot(s) && s.name === snapName)) {
       e.reply(`名称「${snapName}」与已有自动快照重名`)
       return true
     }
 
-    // 手动快照满 5 份时拦截并返回快照列表，提示用户删除旧手动快照
-    if (!autoNamed && !isOverwrite && manualCount >= MAX_MANUAL_SNAPSHOTS) {
+    // 手动快照（含未指定名称）满 5 份时拦截并返回快照列表，提示用户删除旧手动快照
+    if (!isOverwrite && manualCount >= MAX_MANUAL_SNAPSHOTS) {
       const img = await renderSnapshotListImage(e, uid, snapshots, extracted.panelUpdatedAt)
       const tip = `UID ${uid} 已保存 ${manualCount}/${MAX_MANUAL_SNAPSHOTS} 份手动快照。\n请先发送 #删除快照 1 3 5... 清理后再保存。`
       if (img) {
@@ -520,30 +531,11 @@ const ArtifactSnapshot = {
       return true
     }
 
-    // 自动快照满 5 份时，自动顶掉最早（createdAt 最小）的自动快照
-    let evictedAutoName = ''
-    if (autoNamed && autoCount >= MAX_AUTO_SNAPSHOTS) {
-      let oldestAutoIdx = -1
-      let oldestTime = Infinity
-      snapshots.forEach((s, idx) => {
-        if (s?.autoNamed) {
-          const t = Number(s.createdAt) || 0
-          if (t < oldestTime) {
-            oldestTime = t
-            oldestAutoIdx = idx
-          }
-        }
-      })
-      if (oldestAutoIdx !== -1) {
-        evictedAutoName = snapshots[oldestAutoIdx].name
-        snapshots.splice(oldestAutoIdx, 1)
-      }
-    }
-
     const newSnap = {
       id: `${now}-${Math.random().toString(36).slice(2, 6)}`,
       name: snapName,
-      autoNamed,
+      isAuto: false,
+      autoNamed: false,
       createdAt: now,
       panelUpdatedAt: extracted.panelUpdatedAt,
       avatarCount: extracted.avatarCount,
@@ -558,18 +550,14 @@ const ArtifactSnapshot = {
     const afterCounts = countSnapshotPools(saved)
 
     const panelTimeText = formatTime(extracted.panelUpdatedAt)
-    const typeLabel = autoNamed ? '自动' : '手动'
     const staleHint = extracted.panelUpdatedAt && (now - extracted.panelUpdatedAt > 3600 * 1000)
       ? '\n提示：当前本地面板更新时间较早，如刚调整过装备建议先 #米游社更新面板 再重新保存'
       : ''
-    const evictedHint = evictedAutoName
-      ? `\n自动快照已满 ${MAX_AUTO_SNAPSHOTS} 份，已自动替换最早一份「${evictedAutoName}」`
-      : ''
 
     e.reply([
-      `已${isOverwrite ? '覆盖更新' : '保存'}${typeLabel}快照「#1 ${snapName}」（手动 ${afterCounts.manualCount}/${MAX_MANUAL_SNAPSHOTS} · 自动 ${afterCounts.autoCount}/${MAX_AUTO_SNAPSHOTS}）`,
+      `已${isOverwrite ? '覆盖更新' : '保存'}手动快照「#1 ${snapName}」（手动 ${afterCounts.manualCount}/${MAX_MANUAL_SNAPSHOTS} · 自动 ${afterCounts.autoCount}/${MAX_AUTO_SNAPSHOTS}）`,
       `UID：${uid} ｜ 记录角色：${extracted.avatarCount} 名`,
-      `当前面板最近更新：${panelTimeText}${evictedHint}${staleHint}`,
+      `当前面板最近更新：${panelTimeText}${staleHint}`,
       '后续更新面板后发送 #快照对比 即可生成还原清单'
     ].join('\n'))
     return true
@@ -595,7 +583,7 @@ const ArtifactSnapshot = {
     const img = await renderSnapshotListImage(e, uid, store.snapshots, currentPanelTime)
     if (!img) {
       const { manualCount, autoCount } = countSnapshotPools(store.snapshots)
-      const lines = store.snapshots.map((s, i) => `#${i + 1} [${s.autoNamed ? '自动' : '手动'}] ${s.name}（存盘 ${formatTime(s.createdAt)} / 面板 ${formatTime(s.panelUpdatedAt)} / ${s.avatarCount}角色）`)
+      const lines = store.snapshots.map((s, i) => `#${i + 1} [${isAutoSnapshot(s) ? '自动' : '手动'}] ${s.name}（存盘 ${formatTime(s.createdAt)} / 面板 ${formatTime(s.panelUpdatedAt)} / ${s.avatarCount}角色）`)
       e.reply([`UID ${uid} 快照列表（手动 ${manualCount}/${MAX_MANUAL_SNAPSHOTS} · 自动 ${autoCount}/${MAX_AUTO_SNAPSHOTS}）：`, ...lines].join('\n'))
       return true
     }
