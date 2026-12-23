@@ -200,7 +200,7 @@
                   {{if item.location.type === 'char' || item.location.type === 'char_upgraded'}}
                   被 <span class="loc-char">{{item.location.abbr}}</span> 装备{{if item.location.type === 'char_upgraded'}}<span class="loc-note">(+{{item.location.curLevel}})</span>{{/if}}
                   {{else if item.location.type === 'bag_or_upgraded'}}
-                  <span class="loc-warn">背包/已强化</span>
+                  <span class="loc-warn">在背包 或 已强化</span>
                   {{else}}
                   当前位于：<span class="loc-bag">背包</span>
                   {{/if}}
@@ -295,7 +295,7 @@
                   {{if item.location.type === 'char' || item.location.type === 'char_upgraded'}}
                   被 <span class="loc-char">{{item.location.abbr}}</span> 装备
                   {{else if item.location.type === 'bag_or_upgraded'}}
-                  <span class="loc-warn">背包/已强化</span>
+                  <span class="loc-warn">在背包 或 已强化</span>
                   {{else}}
                   位于：<span class="loc-bag">背包</span>
                   {{/if}}

@@ -49,19 +49,71 @@ function readSnapshotStore (uid) {
   return {
     version: 1,
     uid: String(uid),
+    ckProtected: Boolean(data?.ckProtected),
     snapshots
   }
 }
 
-function writeSnapshotStore (uid, snapshots) {
+function writeSnapshotStore (uid, snapshots, ckProtected = false) {
   Data.createDir(SNAPSHOT_DIR, 'root')
   const sorted = [...snapshots].sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0))
   Data.writeJSON(getSnapshotFile(uid), {
     version: 1,
     uid: String(uid),
+    ckProtected: Boolean(ckProtected),
     snapshots: sorted
   }, 'root')
   return sorted
+}
+
+function isSelfCkUid (e, uid) {
+  const user = e.runtime?.user || e.user
+  if (!user) {
+    return false
+  }
+  let ckList = []
+  if (typeof user.getCkUidList === 'function') {
+    ckList = user.getCkUidList('gs') || []
+  } else if (Array.isArray(user.ckUids)) {
+    ckList = user.ckUids
+  }
+  return ckList.some(item => String(item?.uid ?? item) === String(uid))
+}
+
+async function hasAnyBoundCkForUid (e, uid) {
+  const MysUser = e.runtime?.MysUser
+  if (!MysUser || typeof MysUser.forEach !== 'function') {
+    return null
+  }
+  let found = false
+  try {
+    await MysUser.forEach((mys) => {
+      if (mys?.ck && typeof mys.ownUid === 'function' && mys.ownUid(uid, 'gs')) {
+        found = true
+        return false
+      }
+    })
+  } catch (err) {
+    console.log(err)
+    return null
+  }
+  return found
+}
+
+async function ensureWritePermission (e, uid, store, actionText = '操作') {
+  const hasSelfCk = isSelfCkUid(e, uid)
+  if (e.isMaster || hasSelfCk) {
+    return { allowed: true, hasSelfCk }
+  }
+
+  const dbHasCk = await hasAnyBoundCkForUid(e, uid)
+  const isProtected = dbHasCk !== null ? dbHasCk : Boolean(store?.ckProtected)
+  if (isProtected) {
+    e.reply(`UID ${uid} 已绑定米游社 CK，为防止他人恶意操作，仅绑定该 UID 对应 CK 的账号可${actionText}快照`)
+    return { allowed: false, hasSelfCk: false }
+  }
+
+  return { allowed: true, hasSelfCk: false }
 }
 
 async function resolveSelfUid (e) {
@@ -422,7 +474,7 @@ const ArtifactSnapshot = {
         avatarCount: preSnapshot.avatarCount,
         avatars: preSnapshot.avatars
       })
-      writeSnapshotStore(uid, snapshots)
+      writeSnapshotStore(uid, snapshots, true)
       global.Bot?.logger?.mark?.(`【配装快照】UID:${uid} 已自动留存更新前快照「${snapName}」（检测到 ${postDiff.summary.totalChanges} 件装备变动）`)
       return true
     } catch {
@@ -498,6 +550,10 @@ const ArtifactSnapshot = {
     }
 
     const store = readSnapshotStore(uid)
+    const perm = await ensureWritePermission(e, uid, store, '保存')
+    if (!perm.allowed) {
+      return true
+    }
     const snapshots = store.snapshots
 
     // 未指定名称时按时间命名，同分钟碰撞自动附加秒数避免重名；仍归入手动快照池
@@ -546,7 +602,7 @@ const ArtifactSnapshot = {
       snapshots.splice(finalExistingIdx, 1)
     }
     snapshots.unshift(newSnap)
-    const saved = writeSnapshotStore(uid, snapshots)
+    const saved = writeSnapshotStore(uid, snapshots, store.ckProtected || perm.hasSelfCk)
     const afterCounts = countSnapshotPools(saved)
 
     const panelTimeText = formatTime(extracted.panelUpdatedAt)
@@ -695,6 +751,10 @@ const ArtifactSnapshot = {
     }
 
     const store = readSnapshotStore(uid)
+    const perm = await ensureWritePermission(e, uid, store, '删除')
+    if (!perm.allowed) {
+      return true
+    }
     const snapshots = store.snapshots
     if (snapshots.length === 0) {
       e.reply(`UID ${uid} 当前没有已保存的配装快照。`)
@@ -710,7 +770,7 @@ const ArtifactSnapshot = {
         e.reply(`确认要清空 UID ${uid} 的全部 ${snapshots.length} 份配装快照吗？\n请发送 #删除全部快照 确认 以执行清空。`)
         return true
       }
-      writeSnapshotStore(uid, [])
+      writeSnapshotStore(uid, [], store.ckProtected || perm.hasSelfCk)
       e.reply(`已清空 UID ${uid} 的全部 ${snapshots.length} 份配装快照。`)
       return true
     }
@@ -764,7 +824,7 @@ const ArtifactSnapshot = {
       }
     })
 
-    writeSnapshotStore(uid, remaining)
+    writeSnapshotStore(uid, remaining, store.ckProtected || perm.hasSelfCk)
     const afterCounts = countSnapshotPools(remaining)
 
     const lines = [
