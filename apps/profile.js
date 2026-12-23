@@ -5,6 +5,7 @@ import ProfileStat from './profile/ProfileStat.js'
 import ProfileList from './profile/ProfileList.js'
 import ProfileGrow from './profile/ProfileGrow.js'
 import CharacterList from './profile/CharacterList.js'
+import ArtifactSnapshot from './profile/ArtifactSnapshot.js'
 import { uploadCharacterImg, delProfileImg, profileImgList } from './character/ImgUpload.js'
 import { enemyLv } from './profile/ProfileUtils.js'
 import { groupRank, resetRank, refreshRank, manageRank } from './profile/ProfileRank.js'
@@ -21,6 +22,34 @@ app.reg({
     desc: '查看当前已获取面板数据的角色列表',
     fn: ProfileList.render,
     rule: /^#(星铁|原神)?(面板角色|角色面板|面板)(列表)?\s*(\d{9,10})?$/
+  },
+
+  artifactSnapshotList: {
+    name: '圣遗物快照列表',
+    desc: '查看当前UID已保存的配装/圣遗物快照列表',
+    fn: ArtifactSnapshot.list,
+    rule: /^#(?:原神)?(?:(?:圣遗物|配装|装备)?快照列表|(?:圣遗物|配装|装备)快照查看)$/
+  },
+
+  artifactSnapshotDiff: {
+    name: '圣遗物快照对比',
+    desc: '对比配装快照与当前面板，生成装备还原清单',
+    fn: ArtifactSnapshot.diff,
+    rule: /^#(?:原神)?(?:(?:圣遗物|配装|装备)?快照对比|(?:对比|还原)(?:圣遗物|配装|装备)?快照)(?:\s+[\s\S]+)?$/
+  },
+
+  artifactSnapshotDel: {
+    name: '删除圣遗物快照',
+    desc: '删除指定编号或名称的配装快照',
+    fn: ArtifactSnapshot.remove,
+    rule: /^#(?:原神)?(?:删除|移除|清除)(?:全部)?(?:圣遗物|配装|装备)?快照(?:\s+[\s\S]+)?$/
+  },
+
+  artifactSnapshotSave: {
+    name: '保存圣遗物快照',
+    desc: '保存当前面板配装为快照，便于后续对比还原',
+    fn: ArtifactSnapshot.save,
+    rule: /^#(?:原神)?(?:保存|创建|新建)?(?:圣遗物|配装|装备)快照(?:\s+[\s\S]+)?$/
   },
 
   profileDetail: {

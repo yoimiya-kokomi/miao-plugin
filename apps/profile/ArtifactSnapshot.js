@@ -1,0 +1,794 @@
+import { Common, Data } from '#miao'
+import { Button, Character, Player } from '#miao.models'
+import moment from '../../components/Moment.js'
+import {
+  DETAIL_MODE_ARTI_LIMIT,
+  diffSnapshot,
+  extractPlayerAvatars
+} from './ArtifactSnapshotDiff.js'
+
+const SNAPSHOT_DIR = '/data/UserData/snapshot/gs'
+const MAX_MANUAL_SNAPSHOTS = 5
+const MAX_AUTO_SNAPSHOTS = 5
+const MAX_NAME_LENGTH = 20
+const UID_REG = /^(?:18|[1-9])\d{8}$/
+
+const RESERVED_NAMES = new Set(['详细', '卡片', '紧凑', '精简', '全部', '确认', '列表', '查看', '对比', '还原', '删除', '移除', '清除', '帮助', '说明'])
+
+const SAVE_REG = /^#(?:原神)?(?:保存|创建|新建)?(?:圣遗物|配装|装备)快照(?:\s+([\s\S]+))?$/
+const DIFF_REG = /^#(?:原神)?(?:(?:圣遗物|配装|装备)?快照对比|(?:对比|还原)(?:圣遗物|配装|装备)?快照)(?:\s+([\s\S]+))?$/
+const DEL_REG = /^#(?:原神)?(?:删除|移除|清除)(全部)?(?:圣遗物|配装|装备)?快照(?:\s+([\s\S]+))?$/
+
+Data.createDir(SNAPSHOT_DIR, 'root')
+
+function isSrMessage (e) {
+  const rawMsg = (e.original_msg || e.msg || '').trim()
+  return Boolean(e.isSr || /星铁|遗器/.test(rawMsg) || rawMsg.startsWith('*'))
+}
+
+function getSnapshotFile (uid) {
+  return `${SNAPSHOT_DIR}/${uid}.json`
+}
+
+function formatTime (ts) {
+  const num = Number(ts) || 0
+  if (!num) {
+    return '未知'
+  }
+  return moment(new Date(num)).format('MM-DD HH:mm')
+}
+
+function formatAutoName (ts) {
+  return moment(new Date(ts)).format('MM-DD HH:mm')
+}
+
+function readSnapshotStore (uid) {
+  const data = Data.readJSON(getSnapshotFile(uid), 'root')
+  const snapshots = Array.isArray(data?.snapshots) ? data.snapshots : []
+  snapshots.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0))
+  return {
+    version: 1,
+    uid: String(uid),
+    snapshots
+  }
+}
+
+function writeSnapshotStore (uid, snapshots) {
+  Data.createDir(SNAPSHOT_DIR, 'root')
+  const sorted = [...snapshots].sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0))
+  Data.writeJSON(getSnapshotFile(uid), {
+    version: 1,
+    uid: String(uid),
+    snapshots: sorted
+  }, 'root')
+  return sorted
+}
+
+async function resolveSelfUid (e) {
+  // 仅允许操作发送者自己绑定的UID
+  if (e.at && !e.atBot && String(e.at) !== String(e.user_id)) {
+    e.reply('配装快照仅支持操作自己账号')
+    return false
+  }
+
+  e.isSr = false
+  e.game = 'gs'
+
+  let uid = ''
+  try {
+    if (e.runtime && !e.runtime.user && typeof e.runtime.initUser === 'function') {
+      await e.runtime.initUser()
+    }
+    const user = e.runtime?.user || e.user
+    if (user) {
+      if (typeof user.getUid === 'function') {
+        uid = user.getUid('gs') || ''
+      } else if (user.uid) {
+        uid = user.uid
+      }
+    }
+    if (!uid && e.runtime?.uid) {
+      uid = e.runtime.uid
+    }
+  } catch (err) {
+    console.log(err)
+  }
+
+  uid = String(uid || '').trim()
+  if (!UID_REG.test(uid)) {
+    e.reply(['请先绑定账号', new Button(e).bindUid()])
+    return false
+  }
+
+  e.uid = uid
+  return uid
+}
+
+function getLatestLocalPanelTime (player) {
+  let latest = Number(player._profile) || 0
+  const profiles = player.getProfiles()
+  for (const profile of Object.values(profiles)) {
+    const t = Number(profile._time) || 0
+    if (t > latest) {
+      latest = t
+    }
+  }
+  return latest
+}
+
+function countSnapshotPools (snapshots) {
+  let manualCount = 0
+  let autoCount = 0
+  for (const snap of snapshots) {
+    if (snap?.autoNamed) autoCount++
+    else manualCount++
+  }
+  return { manualCount, autoCount }
+}
+
+function buildListRenderData (uid, snapshots, currentPanelTime) {
+  const { manualCount, autoCount } = countSnapshotPools(snapshots)
+  return {
+    save_id: uid,
+    uid,
+    maxManual: MAX_MANUAL_SNAPSHOTS,
+    maxAuto: MAX_AUTO_SNAPSHOTS,
+    manualCount,
+    autoCount,
+    count: snapshots.length,
+    currentPanelTimeText: formatTime(currentPanelTime),
+    snapshots: snapshots.map((snap, idx) => ({
+      index: idx + 1,
+      isLatest: idx === 0,
+      name: snap.name,
+      autoNamed: Boolean(snap.autoNamed),
+      createdAtText: formatTime(snap.createdAt),
+      panelUpdatedAtText: formatTime(snap.panelUpdatedAt),
+      avatarCount: Number(snap.avatarCount) || Object.keys(snap.avatars || {}).length
+    }))
+  }
+}
+
+async function renderSnapshotListImage (e, uid, snapshots, currentPanelTime) {
+  const img = await Common.render('character/artifact-snapshot-list', buildListRenderData(uid, snapshots, currentPanelTime), {
+    e,
+    scale: 1.5,
+    retType: 'base64'
+  })
+  return img
+}
+
+function splitTokens (text) {
+  return String(text || '')
+    .trim()
+    .split(/[\s,，、/]+/)
+    .map(s => s.trim())
+    .filter(Boolean)
+}
+
+function findSnapshotBySelector (snapshots, selector) {
+  const token = String(selector || '').trim()
+  if (!token) {
+    return null
+  }
+  const idxMatch = /^#?(\d+)$/.exec(token)
+  if (idxMatch) {
+    const idx = Number(idxMatch[1])
+    if (idx >= 1 && idx <= snapshots.length) {
+      return { snapshot: snapshots[idx - 1], index: idx }
+    }
+    return null
+  }
+  const foundIdx = snapshots.findIndex(s => s.name === token)
+  if (foundIdx !== -1) {
+    return { snapshot: snapshots[foundIdx], index: foundIdx + 1 }
+  }
+  return null
+}
+
+function resolveCharacterIds (token, availableIds) {
+  const char = Character.get(token, 'gs')
+  if (!char || char.isSr) {
+    return []
+  }
+  const ids = new Set([String(char.id)])
+  if (char.isTraveler) {
+    ids.add('10000005')
+    ids.add('10000007')
+    ids.add('20000000')
+  }
+  const baseId = Character.getBaseId(char.id)
+  const enhId = Character.getEnhancedId(char.id, 'gs')
+  if (baseId) ids.add(String(baseId))
+  if (enhId) ids.add(String(enhId))
+  if (availableIds) {
+    return Array.from(ids).filter(id => availableIds.has(id))
+  }
+  return Array.from(ids)
+}
+
+function parseDiffArgs (argText, snapshots) {
+  const tokens = splitTokens(argText)
+  let forceMode = ''
+  let selected = null
+  const filterCharIds = new Set()
+  const filterCharNames = []
+  const unknown = []
+
+  // 先检查整段参数是否恰好命中某个带空格的快照名称（如 "12-23 19:10"）
+  const trimmed = String(argText || '').trim()
+  if (trimmed) {
+    const exactFull = snapshots.findIndex(s => s.name === trimmed)
+    if (exactFull !== -1) {
+      return {
+        selected: { snapshot: snapshots[exactFull], index: exactFull + 1 },
+        forceMode: '',
+        filterCharIds,
+        filterCharNames,
+        unknown
+      }
+    }
+  }
+
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i]
+
+    if (['详细', '卡片'].includes(token)) {
+      forceMode = 'detail'
+      continue
+    }
+    if (['紧凑', '精简'].includes(token)) {
+      forceMode = 'compact'
+      continue
+    }
+
+    // 兼容按自动命名（如 "12-23 19:10" 被空格拆成两个 token）查找快照
+    if (!selected && i + 1 < tokens.length) {
+      const joined = `${token} ${tokens[i + 1]}`
+      const joinedMatch = findSnapshotBySelector(snapshots, joined)
+      if (joinedMatch) {
+        selected = joinedMatch
+        i++
+        continue
+      }
+    }
+
+    if (!selected) {
+      const hit = findSnapshotBySelector(snapshots, token)
+      if (hit) {
+        selected = hit
+        continue
+      }
+    }
+
+    const charIds = resolveCharacterIds(token)
+    if (charIds.length > 0) {
+      const char = Character.get(token, 'gs')
+      charIds.forEach(id => filterCharIds.add(id))
+      if (char?.name && !filterCharNames.includes(char.name)) {
+        filterCharNames.push(char.name)
+      }
+      continue
+    }
+
+    unknown.push(token)
+  }
+
+  return {
+    selected,
+    forceMode,
+    filterCharIds,
+    filterCharNames,
+    unknown
+  }
+}
+
+function replyHelp (e) {
+  e.reply([
+    `• #保存装备快照 [名称]`,
+    '• #快照列表',
+    '• #快照对比 [编号/名称] [角色名] — 生成配装还原清单（默认对比 #1 最新快照）',
+    '• #删除快照 <编号1 编号2...> — 批量删除指定快照（#删除全部快照 确认 可清空）'
+  ].join('\n'))
+  return true
+}
+
+const ArtifactSnapshot = {
+  /**
+   * 在 #米游社更新面板 覆盖本地面板前捕获更新前状态（内存）
+   * @param {object} player
+   * @returns {object|null}
+   */
+  capturePreRefresh (player) {
+    try {
+      if (!player || !player.isGs || !player.uid || !player.hasProfile) {
+        return null
+      }
+      const extracted = extractPlayerAvatars(player)
+      if (!extracted || extracted.avatarCount === 0) {
+        return null
+      }
+      return {
+        uid: String(player.uid),
+        capturedAt: Date.now(),
+        ...extracted
+      }
+    } catch {
+      return null
+    }
+  },
+
+  /**
+   * #米游社更新面板 成功后，若检测到配装确有变动且与最新快照不同，则将更新前状态自动存入自动快照池（上限 5 份，自动顶掉最早的版本）
+   * @param {object} player
+   * @param {object} preSnapshot
+   * @returns {boolean}
+   */
+  commitAutoSnapshot (player, preSnapshot) {
+    try {
+      if (!player || !player.isGs || !preSnapshot || preSnapshot.avatarCount === 0) {
+        return false
+      }
+      const uid = String(preSnapshot.uid || player.uid || '')
+      if (!UID_REG.test(uid)) {
+        return false
+      }
+
+      const postState = extractPlayerAvatars(player)
+      if (!postState || postState.avatarCount === 0) {
+        return false
+      }
+
+      // 若本次更新没有任何角色武器或圣遗物变动，不写入冗余自动快照
+      const preAsSnap = {
+        createdAt: preSnapshot.capturedAt,
+        avatars: preSnapshot.avatars
+      }
+      const postDiff = diffSnapshot(preAsSnap, postState)
+      if (!postDiff || postDiff.summary.totalChanges === 0) {
+        return false
+      }
+
+      const store = readSnapshotStore(uid)
+      const snapshots = store.snapshots
+
+      // 若更新前状态与当前最新一份快照配装完全一致（双向无变动），避免重复保存
+      if (snapshots.length > 0) {
+        const latest = snapshots[0]
+        const preState = {
+          avatars: preSnapshot.avatars,
+          avatarCount: preSnapshot.avatarCount,
+          panelUpdatedAt: preSnapshot.panelUpdatedAt
+        }
+        const latestAsState = {
+          avatars: latest.avatars || {},
+          avatarCount: Object.keys(latest.avatars || {}).length,
+          panelUpdatedAt: latest.panelUpdatedAt || 0
+        }
+        const d1 = diffSnapshot(latest, preState)
+        const d2 = diffSnapshot(preAsSnap, latestAsState)
+        if (d1 && d2 && d1.summary.totalChanges === 0 && d2.summary.totalChanges === 0) {
+          return false
+        }
+      }
+
+      const now = preSnapshot.capturedAt || Date.now()
+      let snapName = formatAutoName(now)
+      if (snapshots.some(s => s.name === snapName)) {
+        snapName = moment(new Date(now)).format('MM-DD HH:mm:ss')
+        let seq = 2
+        const baseAutoName = snapName
+        while (snapshots.some(s => s.name === snapName)) {
+          snapName = `${baseAutoName}(${seq++})`
+        }
+      }
+
+      const { autoCount } = countSnapshotPools(snapshots)
+      if (autoCount >= MAX_AUTO_SNAPSHOTS) {
+        let oldestAutoIdx = -1
+        let oldestTime = Infinity
+        snapshots.forEach((s, idx) => {
+          if (s?.autoNamed) {
+            const t = Number(s.createdAt) || 0
+            if (t < oldestTime) {
+              oldestTime = t
+              oldestAutoIdx = idx
+            }
+          }
+        })
+        if (oldestAutoIdx !== -1) {
+          snapshots.splice(oldestAutoIdx, 1)
+        }
+      }
+
+      snapshots.unshift({
+        id: `${now}-${Math.random().toString(36).slice(2, 6)}`,
+        name: snapName,
+        autoNamed: true,
+        createdAt: now,
+        panelUpdatedAt: preSnapshot.panelUpdatedAt,
+        avatarCount: preSnapshot.avatarCount,
+        avatars: preSnapshot.avatars
+      })
+      writeSnapshotStore(uid, snapshots)
+      global.Bot?.logger?.mark?.(`【配装快照】UID:${uid} 已自动留存更新前快照「${snapName}」（检测到 ${postDiff.summary.totalChanges} 件装备变动）`)
+      return true
+    } catch {
+      return false
+    }
+  },
+
+  async save (e) {
+    if (isSrMessage(e)) {
+      return false
+    }
+    const rawMsg = (e.original_msg || e.msg || '').trim()
+    const match = SAVE_REG.exec(rawMsg)
+    if (!match) {
+      return false
+    }
+
+    const rawArg = (match[1] || '').trim()
+
+    // 兼容空格子指令写法，如 #圣遗物快照 列表 / #圣遗物快照 对比 1 / #圣遗物快照 删除 2
+    if (/^(?:列表|查看)$/.test(rawArg)) {
+      return await ArtifactSnapshot.list(e)
+    }
+    if (/^(?:帮助|说明)$/.test(rawArg)) {
+      return replyHelp(e)
+    }
+    const subDiff = /^(?:对比|还原)(?:\s+([\s\S]+))?$/.exec(rawArg)
+    if (subDiff) {
+      return await ArtifactSnapshot.doDiff(e, subDiff[1] || '')
+    }
+    const subDel = /^(?:删除|移除|清除)(全部)?(?:\s+([\s\S]+))?$/.exec(rawArg)
+    if (subDel) {
+      return await ArtifactSnapshot.doRemove(e, Boolean(subDel[1]), subDel[2] || '')
+    }
+
+    const uid = await resolveSelfUid(e)
+    if (!uid) {
+      return true
+    }
+
+    const player = Player.create(uid, 'gs')
+    if (!player || !player.hasProfile) {
+      e.reply([`本地暂无 UID ${uid} 的面板数据，请先发送 #米游社更新面板 或 #更新面板 获取后再保存快照`, new Button(e).profileList(uid)])
+      return true
+    }
+
+    const extracted = extractPlayerAvatars(player)
+    if (extracted.avatarCount === 0) {
+      e.reply([`本地暂无 UID ${uid} 的有效角色面板数据，请先更新面板后再试`, new Button(e).profileList(uid)])
+      return true
+    }
+
+    const now = Date.now()
+    let snapName = rawArg.replace(/[\r\n]+/g, ' ').trim()
+    let autoNamed = false
+
+    if (!snapName) {
+      snapName = formatAutoName(now)
+      autoNamed = true
+    } else {
+      if (/^#?\d+$/.test(snapName)) {
+        e.reply('快照名称不能为纯数字，请换一个名称，如：#保存装备快照 幽境危战前')
+        return true
+      }
+      if (RESERVED_NAMES.has(snapName)) {
+        e.reply(`「${snapName}」为指令保留词，请换一个快照名称`)
+        return true
+      }
+      if (snapName.length > MAX_NAME_LENGTH) {
+        e.reply(`快照名称最多 ${MAX_NAME_LENGTH} 个字`)
+        return true
+      }
+    }
+
+    const store = readSnapshotStore(uid)
+    const snapshots = store.snapshots
+    const existingIdx = snapshots.findIndex(s => s.name === snapName)
+
+    // 自动命名碰撞时（同一分钟内连续保存），自动附加秒数避免重名
+    if (autoNamed && existingIdx !== -1) {
+      snapName = moment(new Date(now)).format('MM-DD HH:mm:ss')
+      let seq = 2
+      const baseAutoName = snapName
+      while (snapshots.some(s => s.name === snapName)) {
+        snapName = `${baseAutoName}(${seq++})`
+      }
+    }
+
+    const finalExistingIdx = snapshots.findIndex(s => !s.autoNamed && s.name === snapName)
+    const isOverwrite = !autoNamed && finalExistingIdx !== -1
+    const { manualCount, autoCount } = countSnapshotPools(snapshots)
+
+    if (!autoNamed && !isOverwrite && snapshots.some(s => s.autoNamed && s.name === snapName)) {
+      e.reply(`名称「${snapName}」与已有自动快照重名`)
+      return true
+    }
+
+    // 手动快照满 5 份时拦截并返回快照列表，提示用户删除旧手动快照
+    if (!autoNamed && !isOverwrite && manualCount >= MAX_MANUAL_SNAPSHOTS) {
+      const img = await renderSnapshotListImage(e, uid, snapshots, extracted.panelUpdatedAt)
+      const tip = `UID ${uid} 已保存 ${manualCount}/${MAX_MANUAL_SNAPSHOTS} 份手动快照。\n请先发送 #删除快照 1 3 5... 清理后再保存。`
+      if (img) {
+        await e.reply([img, tip])
+      } else {
+        await e.reply(tip)
+      }
+      return true
+    }
+
+    // 自动快照满 5 份时，自动顶掉最早（createdAt 最小）的自动快照
+    let evictedAutoName = ''
+    if (autoNamed && autoCount >= MAX_AUTO_SNAPSHOTS) {
+      let oldestAutoIdx = -1
+      let oldestTime = Infinity
+      snapshots.forEach((s, idx) => {
+        if (s?.autoNamed) {
+          const t = Number(s.createdAt) || 0
+          if (t < oldestTime) {
+            oldestTime = t
+            oldestAutoIdx = idx
+          }
+        }
+      })
+      if (oldestAutoIdx !== -1) {
+        evictedAutoName = snapshots[oldestAutoIdx].name
+        snapshots.splice(oldestAutoIdx, 1)
+      }
+    }
+
+    const newSnap = {
+      id: `${now}-${Math.random().toString(36).slice(2, 6)}`,
+      name: snapName,
+      autoNamed,
+      createdAt: now,
+      panelUpdatedAt: extracted.panelUpdatedAt,
+      avatarCount: extracted.avatarCount,
+      avatars: extracted.avatars
+    }
+
+    if (isOverwrite) {
+      snapshots.splice(finalExistingIdx, 1)
+    }
+    snapshots.unshift(newSnap)
+    const saved = writeSnapshotStore(uid, snapshots)
+    const afterCounts = countSnapshotPools(saved)
+
+    const panelTimeText = formatTime(extracted.panelUpdatedAt)
+    const typeLabel = autoNamed ? '自动' : '手动'
+    const staleHint = extracted.panelUpdatedAt && (now - extracted.panelUpdatedAt > 3600 * 1000)
+      ? '\n提示：当前本地面板更新时间较早，如刚调整过装备建议先 #米游社更新面板 再重新保存'
+      : ''
+    const evictedHint = evictedAutoName
+      ? `\n自动快照已满 ${MAX_AUTO_SNAPSHOTS} 份，已自动替换最早一份「${evictedAutoName}」`
+      : ''
+
+    e.reply([
+      `已${isOverwrite ? '覆盖更新' : '保存'}${typeLabel}快照「#1 ${snapName}」（手动 ${afterCounts.manualCount}/${MAX_MANUAL_SNAPSHOTS} · 自动 ${afterCounts.autoCount}/${MAX_AUTO_SNAPSHOTS}）`,
+      `UID：${uid} ｜ 记录角色：${extracted.avatarCount} 名`,
+      `当前面板最近更新：${panelTimeText}${evictedHint}${staleHint}`,
+      '后续更新面板后发送 #快照对比 即可生成还原清单'
+    ].join('\n'))
+    return true
+  },
+
+  async list (e) {
+    if (isSrMessage(e)) {
+      return false
+    }
+    const uid = await resolveSelfUid(e)
+    if (!uid) {
+      return true
+    }
+
+    const store = readSnapshotStore(uid)
+    if (store.snapshots.length === 0) {
+      e.reply(`UID ${uid} 暂无已保存的配装快照。\n发送 #保存装备快照 [名称] 即可保存当前面板配装。`)
+      return true
+    }
+
+    const player = Player.create(uid, 'gs')
+    const currentPanelTime = player ? getLatestLocalPanelTime(player) : 0
+    const img = await renderSnapshotListImage(e, uid, store.snapshots, currentPanelTime)
+    if (!img) {
+      const { manualCount, autoCount } = countSnapshotPools(store.snapshots)
+      const lines = store.snapshots.map((s, i) => `#${i + 1} [${s.autoNamed ? '自动' : '手动'}] ${s.name}（存盘 ${formatTime(s.createdAt)} / 面板 ${formatTime(s.panelUpdatedAt)} / ${s.avatarCount}角色）`)
+      e.reply([`UID ${uid} 快照列表（手动 ${manualCount}/${MAX_MANUAL_SNAPSHOTS} · 自动 ${autoCount}/${MAX_AUTO_SNAPSHOTS}）：`, ...lines].join('\n'))
+      return true
+    }
+
+    await e.reply(img)
+    return true
+  },
+
+  async diff (e) {
+    if (isSrMessage(e)) {
+      return false
+    }
+    const rawMsg = (e.original_msg || e.msg || '').trim()
+    const match = DIFF_REG.exec(rawMsg)
+    if (!match) {
+      return false
+    }
+    return await ArtifactSnapshot.doDiff(e, match[1] || '')
+  },
+
+  async doDiff (e, argText = '') {
+    const uid = await resolveSelfUid(e)
+    if (!uid) {
+      return true
+    }
+
+    const store = readSnapshotStore(uid)
+    if (store.snapshots.length === 0) {
+      e.reply(`UID ${uid} 暂无已保存的配装快照，请先发送 #保存装备快照 [名称] 保存基准配装。`)
+      return true
+    }
+
+    const parsed = parseDiffArgs(argText, store.snapshots)
+    if (parsed.unknown.length > 0) {
+      e.reply(`未找到匹配的快照或角色：${parsed.unknown.join('、')}\n发送 #快照列表 查看已有快照，或使用 #快照对比 [编号/名称] [角色名]`)
+      return true
+    }
+
+    const target = parsed.selected || { snapshot: store.snapshots[0], index: 1 }
+    const snapshot = target.snapshot
+
+    const player = Player.create(uid, 'gs')
+    if (!player || !player.hasProfile) {
+      e.reply([`本地暂无 UID ${uid} 的当前面板数据，请先发送 #米游社更新面板 或 #更新面板`, new Button(e).profileList(uid)])
+      return true
+    }
+
+    const currentState = extractPlayerAvatars(player)
+    const result = diffSnapshot(snapshot, currentState, {
+      filterCharIds: parsed.filterCharIds,
+      forceMode: parsed.forceMode
+    })
+
+    const snapTimeText = formatTime(snapshot.createdAt)
+    const curPanelTimeText = formatTime(currentState.panelUpdatedAt)
+
+    if (result.summary.totalChanges === 0) {
+      const scopeText = parsed.filterCharNames.length > 0
+        ? `（筛选角色：${parsed.filterCharNames.join('、')}）`
+        : ''
+      const refreshHint = result.summary.refreshedAfterSnap === 0
+        ? '\n提示：快照保存后尚无角色面板变动，请先发送 #米游社更新面板 或 #更新面板 再对比。'
+        : `\n快照后已刷新面板角色：${result.summary.refreshedAfterSnap}/${result.summary.totalSnapAvatars} 名`
+      e.reply([
+        `UID ${uid} 与快照「#${target.index} ${snapshot.name}」（${snapTimeText}）对比完成${scopeText}：未发现配装变动。`,
+        `当前本地面板最近更新：${curPanelTimeText}${refreshHint}`
+      ].join('\n'))
+      return true
+    }
+
+    const img = await Common.render('character/artifact-snapshot-diff', {
+      save_id: uid,
+      uid,
+      snapshotIndex: target.index,
+      snapshotName: snapshot.name,
+      snapshotTimeText: snapTimeText,
+      snapshotPanelTimeText: formatTime(snapshot.panelUpdatedAt),
+      currentPanelTimeText: curPanelTimeText,
+      filterText: parsed.filterCharNames.length > 0 ? parsed.filterCharNames.join(' · ') : '',
+      detailLimit: DETAIL_MODE_ARTI_LIMIT,
+      ...result
+    }, { e, scale: 1.5, retType: 'base64' })
+
+    if (!img) {
+      e.reply('图片生成失败，请稍后重试')
+      return true
+    }
+
+    await e.reply(img)
+    return true
+  },
+
+  async remove (e) {
+    if (isSrMessage(e)) {
+      return false
+    }
+    const rawMsg = (e.original_msg || e.msg || '').trim()
+    const match = DEL_REG.exec(rawMsg)
+    if (!match) {
+      return false
+    }
+    return await ArtifactSnapshot.doRemove(e, Boolean(match[1]), match[2] || '')
+  },
+
+  async doRemove (e, isAllCmd = false, argText = '') {
+    const uid = await resolveSelfUid(e)
+    if (!uid) {
+      return true
+    }
+
+    const store = readSnapshotStore(uid)
+    const snapshots = store.snapshots
+    if (snapshots.length === 0) {
+      e.reply(`UID ${uid} 当前没有已保存的配装快照。`)
+      return true
+    }
+
+    const tokens = splitTokens(argText)
+
+    // 清空全部快照需要二次确认
+    if (isAllCmd || (tokens.length > 0 && tokens[0] === '全部')) {
+      const confirmed = tokens.includes('确认')
+      if (!confirmed) {
+        e.reply(`确认要清空 UID ${uid} 的全部 ${snapshots.length} 份配装快照吗？\n请发送 #删除全部快照 确认 以执行清空。`)
+        return true
+      }
+      writeSnapshotStore(uid, [])
+      e.reply(`已清空 UID ${uid} 的全部 ${snapshots.length} 份配装快照。`)
+      return true
+    }
+
+    if (tokens.length === 0) {
+      e.reply('请指定要删除的快照编号或名称（支持空格分隔批量删除），例如：\n#删除快照 1 2 3\n发送 #快照列表 可查看全部编号。')
+      return true
+    }
+
+    const removeIdxSet = new Set()
+    const notFound = []
+
+    // 先检查整段参数是否恰好是带空格的快照名（如 "12-23 19:10"）
+    const trimmed = String(argText || '').trim()
+    const exactFullIdx = snapshots.findIndex(s => s.name === trimmed)
+    if (exactFullIdx !== -1) {
+      removeIdxSet.add(exactFullIdx)
+    } else {
+      for (let i = 0; i < tokens.length; i++) {
+        const token = tokens[i]
+        if (i + 1 < tokens.length) {
+          const joined = `${token} ${tokens[i + 1]}`
+          const hitJoined = findSnapshotBySelector(snapshots, joined)
+          if (hitJoined) {
+            removeIdxSet.add(hitJoined.index - 1)
+            i++
+            continue
+          }
+        }
+        const hit = findSnapshotBySelector(snapshots, token)
+        if (hit) {
+          removeIdxSet.add(hit.index - 1)
+        } else {
+          notFound.push(token)
+        }
+      }
+    }
+
+    if (removeIdxSet.size === 0) {
+      e.reply(`未找到指定的快照：${notFound.join('、')}\n发送 #快照列表 可查看当前编号与名称。`)
+      return true
+    }
+
+    const removedLabels = []
+    const remaining = []
+    snapshots.forEach((snap, idx) => {
+      if (removeIdxSet.has(idx)) {
+        removedLabels.push(`#${idx + 1} ${snap.name}`)
+      } else {
+        remaining.push(snap)
+      }
+    })
+
+    writeSnapshotStore(uid, remaining)
+    const afterCounts = countSnapshotPools(remaining)
+
+    const lines = [
+      `已删除 ${removedLabels.length} 份快照：${removedLabels.join('、')}`,
+      `UID ${uid} 当前剩余：手动 ${afterCounts.manualCount}/${MAX_MANUAL_SNAPSHOTS} 份 · 自动 ${afterCounts.autoCount}/${MAX_AUTO_SNAPSHOTS} 份`
+    ]
+    if (notFound.length > 0) {
+      lines.push(`未匹配项（已忽略）：${notFound.join('、')}`)
+    }
+    e.reply(lines.join('\n'))
+    return true
+  }
+}
+
+export default ArtifactSnapshot
