@@ -86,12 +86,15 @@ body,
   margin-left: 1px;
 }
 
-.stat-val.gold {
+.stat-val.gold,
+.stat-val .gold {
   color: #d3bc8e;
 }
 
+.stat-val.stat-equip,
 .stat-val.stat-loc {
   font-size: 14px;
+  white-space: nowrap;
 }
 
 .stat-val .sep {
@@ -306,14 +309,10 @@ body,
   display: block;
 }
 
-/* 背包 SVG 图标框 */
+/* 背包图标无外框 */
 .bag-icon-box {
-  width: 46px;
-  height: 46px;
-  border-radius: 8px;
-  background: rgba(143, 211, 255, 0.12);
-  border: 1px solid rgba(143, 211, 255, 0.32);
-  color: #8fd3ff;
+  width: 52px;
+  height: 52px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -321,29 +320,29 @@ body,
 }
 
 .bag-icon-box svg {
-  width: 28px;
-  height: 28px;
+  width: 48px;
+  height: 48px;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.65));
 }
 
 .bag-icon-box.small {
-  width: 38px;
-  height: 38px;
-  border-radius: 7px;
+  width: 40px;
+  height: 40px;
 }
 
 .bag-icon-box.small svg {
-  width: 22px;
-  height: 22px;
+  width: 38px;
+  height: 38px;
 }
 
 /* 右侧大侧脸照 */
 .row-side-big {
-  width: 58px;
-  height: 58px;
+  width: 68px;
+  height: 68px;
   object-fit: contain;
   display: block;
-  margin: -6px 0;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.65));
+  margin: -12px -4px -6px 0;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.72));
 }
 
 .card-side-big {
@@ -545,9 +544,14 @@ body,
   background: url("../common/cont/card-bg.png") top left repeat-x rgba(255, 255, 255, 0.04);
   background-size: auto 100%;
   box-shadow: 0 0 1px 0 #ccc, 2px 2px 4px 0 rgba(30, 30, 30, 0.75);
-  overflow: hidden;
+  overflow: visible;
   display: flex;
   flex-direction: column;
+  position: relative;
+}
+
+.arti-card.weapon-card {
+  overflow: hidden;
 }
 
 .arti-head {
@@ -557,6 +561,58 @@ body,
   padding: 7px 7px 6px;
   background: rgba(0, 0, 0, 0.28);
   border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.arti-card:not(.weapon-card) .arti-head {
+  position: relative;
+  display: block;
+  padding: 9px 58px 8px 9px;
+  min-height: 66px;
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.74) 0%, rgba(0, 0, 0, 0.56) 52%, rgba(25, 28, 38, 0.14) 100%);
+  border-radius: 8px 8px 0 0;
+  text-shadow: 0 0 2px rgba(0, 0, 0, 0.85), 1px 1px 2px rgba(0, 0, 0, 0.7);
+}
+
+.arti-card:not(.weapon-card) .arti-head-info {
+  position: relative;
+  z-index: 2;
+  text-align: left;
+}
+
+.arti-icon-wrap.detail-icon-right {
+  position: absolute;
+  right: 0;
+  top: -6px;
+  width: 68px;
+  height: 68px;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.arti-icon-wrap.detail-icon-right .arti-img {
+  -webkit-mask: linear-gradient(45deg, #0000 0, #0004 26%, #000 52%);
+}
+
+.arti-icon-wrap.detail-icon-right .arti-lv {
+  left: auto;
+  right: 6px;
+  bottom: 4px;
+  background: rgba(0, 0, 0, 0.8);
+  z-index: 2;
+}
+
+.arti-icon-wrap.detail-icon-right.has-side .arti-lv {
+  right: 31px;
+  bottom: 3px;
+}
+
+.arti-icon-wrap.detail-icon-right .arti-side-overlay {
+  right: -3px;
+  top: 22px;
+  bottom: auto;
+  width: 34px;
+  height: 34px;
+  z-index: 3;
 }
 
 .arti-head-info {
@@ -588,6 +644,18 @@ body,
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.arti-card.weapon-card .weapon-card-head {
+  justify-content: space-between;
+  padding: 8px 8px 7px 9px;
+  min-height: 66px;
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.7) 0%, rgba(0, 0, 0, 0.5) 55%, rgba(25, 28, 38, 0.22) 100%);
+  text-shadow: 0 0 2px rgba(0, 0, 0, 0.8), 1px 1px 2px rgba(0, 0, 0, 0.65);
+}
+
+.arti-card.weapon-card .weapon-card-head .arti-head-info {
+  text-align: left;
 }
 
 /* 武器卡片版（与圣遗物卡片同高同密度：头 + 2行属性表 + 定位图文区 + 独立当前装备分区） */
@@ -745,6 +813,7 @@ body,
   padding: 6px 8px 7px;
   background: rgba(0, 0, 0, 0.52);
   border-top: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 0 0 8px 8px;
 }
 
 .arti-foot-section .foot-label {
@@ -760,15 +829,42 @@ body,
   line-height: 1.35;
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   word-break: break-word;
 }
 
-/* 紧凑模式：精简圣遗物 3 列并排（仅图标、等级、主词条/位置、副词条） */
+.arti-foot-section .foot-cur-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 5px;
+  box-shadow: 0 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.arti-foot-section .foot-cur-arti {
+  width: 30px;
+  height: 30px;
+  margin: -2px 0;
+  -webkit-mask-image: radial-gradient(circle, #000 62%, rgba(0, 0, 0, 0.55) 84%, transparent 100%);
+  mask-image: radial-gradient(circle, #000 62%, rgba(0, 0, 0, 0.55) 84%, transparent 100%);
+}
+
+/* 紧凑模式：按圣遗物件数阶梯排布（1~3件3列 / 4件4列 / 5件5列），文字左对齐 + 图标右对齐 */
 .compact-grid-3 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 7px;
+}
+
+.compact-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.compact-grid-5 {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
 }
 
 .compact-arti-card {
@@ -776,25 +872,69 @@ body,
   background: url("../common/cont/card-bg.png") top left repeat-x rgba(255, 255, 255, 0.04);
   background-size: auto 100%;
   box-shadow: 0 0 1px 0 rgba(255, 255, 255, 0.32), 1px 2px 4px rgba(0, 0, 0, 0.48);
-  padding: 6px 7px;
+  padding: 6px 8px;
   display: flex;
   flex-direction: column;
   gap: 5px;
+  position: relative;
+  overflow: visible;
 }
 
 .compact-arti-top {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 7px;
+  min-height: 44px;
 }
 
 .compact-arti-head {
+  position: relative;
+  z-index: 2;
   flex: 1;
   min-width: 0;
+  text-align: left;
+  padding-right: 46px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85), 0 0 2px rgba(0, 0, 0, 0.75);
+}
+
+.arti-icon-wrap.compact-icon-right {
+  position: absolute;
+  right: -3px;
+  top: -4px;
+  width: 56px;
+  height: 56px;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.arti-icon-wrap.compact-icon-right .arti-img {
+  -webkit-mask: linear-gradient(45deg, #0000 0, #0004 22%, #000 50%);
+}
+
+.arti-icon-wrap.compact-icon-right .arti-lv {
+  left: auto;
+  right: 2px;
+  bottom: 2px;
+  background: rgba(0, 0, 0, 0.8);
+  z-index: 2;
+}
+
+.arti-icon-wrap.compact-icon-right.has-side .arti-lv {
+  right: 26px;
+  bottom: 1px;
+}
+
+.arti-icon-wrap.compact-icon-right .arti-side-overlay.small {
+  right: -3px;
+  top: 20px;
+  bottom: auto;
+  width: 28px;
+  height: 28px;
+  z-index: 3;
 }
 
 .compact-arti-main {
-  font-size: 12.5px;
+  font-size: 13px;
   color: #d3bc8e;
   line-height: 1.3;
   white-space: nowrap;
@@ -803,7 +943,7 @@ body,
 }
 
 .compact-arti-loc {
-  margin-top: 2px;
+  margin-top: 3px;
   font-size: 11.5px;
   color: #e6ebf5;
   line-height: 1.3;
@@ -824,6 +964,138 @@ body,
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* 4 列适配（4 件圣遗物铺满一整行） */
+.compact-grid-4 .compact-arti-card {
+  padding: 5px 6px;
+  gap: 4px;
+}
+
+.compact-grid-4 .compact-arti-top {
+  min-height: 40px;
+}
+
+.compact-grid-4 .compact-arti-head {
+  padding-right: 30px;
+}
+
+.compact-grid-4 .arti-icon-wrap.compact-icon-right {
+  width: 50px;
+  height: 50px;
+  right: -2px;
+  top: -3px;
+}
+
+.compact-grid-4 .arti-icon-wrap.compact-icon-right .arti-lv {
+  font-size: 9.5px;
+  line-height: 12px;
+  padding: 0 2.5px;
+  right: 1px;
+  bottom: 2px;
+}
+
+.compact-grid-4 .arti-icon-wrap.compact-icon-right.has-side .arti-lv {
+  right: 23px;
+  bottom: 1px;
+}
+
+.compact-grid-4 .arti-icon-wrap.compact-icon-right .arti-side-overlay.small {
+  width: 24px;
+  height: 24px;
+  top: 18px;
+  right: -3px;
+}
+
+.compact-grid-4 .compact-arti-main {
+  font-size: 12px;
+}
+
+.compact-grid-4 .compact-arti-loc {
+  margin-top: 2px;
+  font-size: 10.5px;
+}
+
+.compact-grid-4 .compact-arti-attrs {
+  padding-top: 3px;
+  font-size: 10px;
+  line-height: 1.4;
+  letter-spacing: -0.2px;
+}
+
+/* 5 列适配（5 件套铺满一整行，图标右置放大 + 底部 4 行对齐词条） */
+.compact-grid-5 .compact-arti-card {
+  padding: 5px 6px 4px;
+  gap: 3px;
+}
+
+.compact-grid-5 .compact-arti-top {
+  min-height: 42px;
+  align-items: flex-end;
+}
+
+.compact-grid-5 .compact-arti-head {
+  padding-right: 0;
+  padding-top: 2px;
+}
+
+.compact-grid-5 .arti-icon-wrap.compact-icon-right {
+  width: 48px;
+  height: 48px;
+  right: -2px;
+  top: -1px;
+}
+
+.compact-grid-5 .arti-icon-wrap.compact-icon-right .arti-lv {
+  font-size: 9px;
+  line-height: 11.5px;
+  padding: 0 2px;
+  top: 0;
+  right: 1px;
+  bottom: auto;
+}
+
+.compact-grid-5 .arti-icon-wrap.compact-icon-right.has-side .arti-lv {
+  top: 0;
+  right: 1px;
+  bottom: auto;
+}
+
+.compact-grid-5 .arti-icon-wrap.compact-icon-right .arti-side-overlay.small {
+  width: 23px;
+  height: 23px;
+  top: 19px;
+  right: -3px;
+}
+
+.compact-grid-5 .compact-arti-main {
+  font-size: 12px;
+  padding-right: 36px;
+}
+
+.compact-grid-5 .compact-arti-loc {
+  margin-top: 4px;
+  font-size: 10px;
+}
+
+.compact-grid-5 .compact-arti-attrs {
+  padding-top: 3px;
+  font-size: 10.5px;
+  line-height: 1.36;
+}
+
+.compact-grid-5 .compact-attrs-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 2px;
+}
+
+.compact-grid-5 .attr-k {
+  color: #bfc8d8;
+}
+
+.compact-grid-5 .attr-v {
+  color: #eef2fa;
 }
 
 /* 底部说明 */

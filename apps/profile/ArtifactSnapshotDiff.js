@@ -105,6 +105,10 @@ const WEAPON_BONUS_TITLES = {
 }
 
 export const DETAIL_MODE_ARTI_LIMIT = 10
+export const DETAIL_MODE_TOTAL_LIMIT = 12
+export const DETAIL_MODE_CHAR_LIMIT = 6
+export const FORCE_DETAIL_MAX_ARTIS = 30
+export const FORCE_DETAIL_MAX_CHARS = 15
 
 function cleanResPath (p = '') {
   return String(p || '').replace(/^\/+/, '')
@@ -185,7 +189,8 @@ export function normalizeWeapon (raw) {
     bonusTitle,
     bonusVal,
     img: cleanResPath(w?.img || ''),
-    fp: `${name}|${level}|${promote}|${affix}`
+    // 不纳入 promote，避免突破边界等级（20/40/50/60/70/80）跨源或重算导致的伪变动
+    fp: `${name}|${level}|${affix}`
   }
 }
 
@@ -262,11 +267,14 @@ export function normalizeArtifact (slot, raw, keyTitleMap = null) {
 
   const compactAttrsText = attrs.map(a => `${a.shortTitle}${a.valText}`).join(' · ')
   const compactAttrsLines = []
+  const compact4Lines = []
   if (attrs.length > 0) {
     compactAttrsLines.push(attrs.slice(0, 2).map(a => `${a.shortTitle}${a.valText}`).join(' · '))
+    compact4Lines.push(attrs.slice(0, 2).map(a => `${a.shortTitle}${a.valText}`).join('·'))
   }
   if (attrs.length > 2) {
     compactAttrsLines.push(attrs.slice(2, 4).map(a => `${a.shortTitle}${a.valText}`).join(' · '))
+    compact4Lines.push(attrs.slice(2, 4).map(a => `${a.shortTitle}${a.valText}`).join('·'))
   }
   const shortDesc = `${setAbbr}·${main.shortTitle}${SLOT_SHORT_NAMES[slotIdx]}+${level}`
   const fullDesc = `${setName || name} · ${main.shortTitle} +${level}`
@@ -286,6 +294,7 @@ export function normalizeArtifact (slot, raw, keyTitleMap = null) {
     sortedAttrs,
     compactAttrsText,
     compactAttrsLines,
+    compact4Lines,
     shortDesc,
     fullDesc,
     mark: '',
@@ -361,7 +370,7 @@ export function isUpgradedWeapon (oldW, newW) {
   if (!oldW || !newW || oldW.name !== newW.name) {
     return false
   }
-  return newW.level >= oldW.level && newW.promote >= oldW.promote && newW.affix >= oldW.affix && oldW.fp !== newW.fp
+  return newW.level >= oldW.level && newW.affix >= oldW.affix && oldW.fp !== newW.fp
 }
 
 function summarizeSetText (artisMap) {
@@ -861,6 +870,7 @@ export function diffSnapshot (snapshot, currentState, options = {}) {
       itemsCount,
       weapon: state.weaponNeed,
       weaponAsCard: Boolean(state.weaponNeed && [1, 2, 4, 5].includes(sortedArtis.length)),
+      compactCols: sortedArtis.length >= 5 ? 5 : (sortedArtis.length === 4 ? 4 : 3),
       artis: sortedArtis,
       hasOddArtis: sortedArtis.length % 2 === 1
     })
@@ -874,12 +884,26 @@ export function diffSnapshot (snapshot, currentState, options = {}) {
     return Number(a.id) - Number(b.id)
   })
 
-  // 动态排版判定
-  let layoutMode = totalArtiChanges > DETAIL_MODE_ARTI_LIMIT ? 'compact' : 'detail'
+  // 动态排版判定：变动圣遗物/总件数/角色数任一超阈值自动切紧凑；强制详细时防超大 diff 撑爆渲染
+  const totalChanges = totalWeaponChanges + totalArtiChanges
+  const autoCompact = totalArtiChanges > DETAIL_MODE_ARTI_LIMIT ||
+    totalChanges > DETAIL_MODE_TOTAL_LIMIT ||
+    chars.length > DETAIL_MODE_CHAR_LIMIT
+  let layoutMode = autoCompact ? 'compact' : 'detail'
   let layoutAuto = true
-  if (options.forceMode === 'detail' || options.forceMode === 'compact') {
-    layoutMode = options.forceMode
+  let detailBlockedByLimit = false
+  if (options.forceMode === 'compact') {
+    layoutMode = 'compact'
     layoutAuto = false
+  } else if (options.forceMode === 'detail') {
+    if (totalArtiChanges > FORCE_DETAIL_MAX_ARTIS || chars.length > FORCE_DETAIL_MAX_CHARS) {
+      layoutMode = 'compact'
+      layoutAuto = true
+      detailBlockedByLimit = true
+    } else {
+      layoutMode = 'detail'
+      layoutAuto = false
+    }
   }
 
   // 汇总「原空槽位现穿背包件」文案
@@ -894,6 +918,7 @@ export function diffSnapshot (snapshot, currentState, options = {}) {
   return {
     layoutMode,
     layoutAuto,
+    detailBlockedByLimit,
     summary: {
       totalSnapAvatars: allSnapIds.length,
       refreshedAfterSnap,
@@ -901,7 +926,7 @@ export function diffSnapshot (snapshot, currentState, options = {}) {
       changedCharCount: chars.length,
       totalWeaponChanges,
       totalArtiChanges,
-      totalChanges: totalWeaponChanges + totalArtiChanges,
+      totalChanges,
       locCharCount,
       locBagCount,
       locWarnCount,

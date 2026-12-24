@@ -14,14 +14,15 @@ const SNAPSHOT_DIR = '/data/UserData/snapshot/gs'
 const MAX_MANUAL_SNAPSHOTS = 50
 const MAX_AUTO_SNAPSHOTS = 5
 const COMPACT_LIST_THRESHOLD = 10
+const MAX_CHARS_PER_DIFF_IMAGE = 20
 const MAX_NAME_LENGTH = 20
 const UID_REG = /^(?:18|[1-9])\d{8}$/
 
 const RESERVED_NAMES = new Set(['详细', '卡片', '紧凑', '精简', '全部', '确认', '列表', '查看', '对比', '还原', '删除', '移除', '清除', '帮助', '说明'])
 
 const SAVE_REG = /^#(?:原神)?(?:保存|创建|新建)?(?:配装|装备)快照(?:\s+([\s\S]+))?$/
-const DIFF_REG = /^#(?:原神)?(?:(?:配装|装备)?快照对比|(?:对比|还原)(?:配装|装备)?快照)(?:\s+([\s\S]+))?$/
-const DEL_REG = /^#(?:原神)?(?:删除|移除|清除)(全部)?(?:配装|装备)?快照(?:\s+([\s\S]+))?$/
+const DIFF_REG = /^#(?:原神)?(?:(?:配装|装备)?快照对比|(?:对比|还原)(?:配装|装备)?快照)(?:\s*([\s\S]+))?$/
+const DEL_REG = /^#(?:原神)?(?:删除|移除|清除)(全部)?(?:配装|装备)?快照(?:\s*([\s\S]+))?$/
 
 Data.createDir(SNAPSHOT_DIR, 'root')
 
@@ -312,8 +313,9 @@ function countSnapshotPools (snapshots) {
   return { manualCount, autoCount }
 }
 
-function buildListRenderData (uid, snapshots, currentPanelTime) {
+function buildListRenderData (uid, snapshots, currentPanelTime, extra = {}) {
   const { manualCount, autoCount } = countSnapshotPools(snapshots)
+  const justSavedId = extra.justSavedId || ''
   return {
     save_id: uid,
     uid,
@@ -324,11 +326,15 @@ function buildListRenderData (uid, snapshots, currentPanelTime) {
     count: snapshots.length,
     isCompactList: snapshots.length > COMPACT_LIST_THRESHOLD,
     currentPanelTimeText: formatTime(currentPanelTime),
+    hasJustSaved: Boolean(justSavedId),
+    saveStatusText: extra.saveStatusText || '',
+    stalePanelWarning: Boolean(extra.stalePanelWarning),
     snapshots: snapshots.map((snap, idx) => {
       const auto = isAutoSnapshot(snap)
       return {
         index: idx + 1,
         isLatest: idx === 0,
+        isJustSaved: Boolean(justSavedId && snap.id === justSavedId),
         name: snap.name,
         isAuto: auto,
         autoNamed: auto,
@@ -340,8 +346,8 @@ function buildListRenderData (uid, snapshots, currentPanelTime) {
   }
 }
 
-async function renderSnapshotListImage (e, uid, snapshots, currentPanelTime) {
-  const img = await Common.render('character/artifact-snapshot-list', buildListRenderData(uid, snapshots, currentPanelTime), {
+async function renderSnapshotListImage (e, uid, snapshots, currentPanelTime, extra = {}) {
+  const img = await Common.render('character/artifact-snapshot-list', buildListRenderData(uid, snapshots, currentPanelTime, extra), {
     e,
     scale: 1.5,
     retType: 'base64'
@@ -742,12 +748,24 @@ const ArtifactSnapshot = {
     const afterCounts = countSnapshotPools(saved)
 
     const panelTimeText = formatTime(extracted.panelUpdatedAt)
-    const staleHint = extracted.panelUpdatedAt && (now - extracted.panelUpdatedAt > 3600 * 1000)
+    const stalePanelWarning = Boolean(extracted.panelUpdatedAt && (now - extracted.panelUpdatedAt > 3600 * 1000))
+    const saveStatusText = `已${isOverwrite ? '覆盖更新' : '保存'}手动快照「#1 ${snapName}」`
+
+    const img = await renderSnapshotListImage(e, uid, saved, extracted.panelUpdatedAt, {
+      justSavedId: newId,
+      saveStatusText,
+      stalePanelWarning
+    })
+    if (img) {
+      await e.reply(img)
+      return true
+    }
+
+    const staleHint = stalePanelWarning
       ? '\n提示：当前本地面板更新时间较早，如刚调整过装备建议先 #米游社更新面板 再重新保存'
       : ''
-
     e.reply([
-      `已${isOverwrite ? '覆盖更新' : '保存'}手动快照「#1 ${snapName}」（手动 ${afterCounts.manualCount}/${MAX_MANUAL_SNAPSHOTS} · 自动 ${afterCounts.autoCount}/${MAX_AUTO_SNAPSHOTS}）`,
+      `${saveStatusText}（手动 ${afterCounts.manualCount}/${MAX_MANUAL_SNAPSHOTS} · 自动 ${afterCounts.autoCount}/${MAX_AUTO_SNAPSHOTS}）`,
       `UID：${uid} ｜ 记录角色：${extracted.avatarCount} 名`,
       `当前面板最近更新：${panelTimeText}${staleHint}`,
       '后续更新面板后发送 #快照对比 即可生成还原清单'
@@ -846,25 +864,42 @@ const ArtifactSnapshot = {
       return true
     }
 
-    const img = await Common.render('character/artifact-snapshot-diff', {
-      save_id: uid,
-      uid,
-      snapshotIndex: target.index,
-      snapshotName: snapshot.name,
-      snapshotTimeText: snapTimeText,
-      snapshotPanelTimeText: formatTime(snapshot.panelUpdatedAt),
-      currentPanelTimeText: curPanelTimeText,
-      filterText: parsed.filterCharNames.length > 0 ? parsed.filterCharNames.join(' · ') : '',
-      detailLimit: DETAIL_MODE_ARTI_LIMIT,
-      ...result
-    }, { e, scale: 1.5, retType: 'base64' })
+    const chunks = []
+    for (let i = 0; i < result.chars.length; i += MAX_CHARS_PER_DIFF_IMAGE) {
+      chunks.push(result.chars.slice(i, i + MAX_CHARS_PER_DIFF_IMAGE))
+    }
+    const totalPages = chunks.length
+    const filterText = parsed.filterCharNames.length > 0 ? parsed.filterCharNames.join(' · ') : ''
+    let sentCount = 0
 
-    if (!img) {
-      e.reply('图片生成失败，请稍后重试')
-      return true
+    for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
+      const img = await Common.render('character/artifact-snapshot-diff', {
+        save_id: totalPages > 1 ? `${uid}-${pageIdx + 1}` : uid,
+        uid,
+        snapshotIndex: target.index,
+        snapshotName: snapshot.name,
+        snapshotTimeText: snapTimeText,
+        snapshotPanelTimeText: formatTime(snapshot.panelUpdatedAt),
+        currentPanelTimeText: curPanelTimeText,
+        filterText,
+        detailLimit: DETAIL_MODE_ARTI_LIMIT,
+        ...result,
+        chars: chunks[pageIdx],
+        pageIndex: pageIdx + 1,
+        totalPages,
+        showSummary: pageIdx === 0,
+        showNotice: pageIdx === totalPages - 1
+      }, { e, scale: 1.5, retType: 'base64' })
+
+      if (img) {
+        await e.reply(img)
+        sentCount++
+      }
     }
 
-    await e.reply(img)
+    if (sentCount === 0) {
+      e.reply('图片生成失败，请稍后重试')
+    }
     return true
   },
 
