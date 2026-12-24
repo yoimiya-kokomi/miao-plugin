@@ -20,7 +20,7 @@ const UID_REG = /^(?:18|[1-9])\d{8}$/
 
 const RESERVED_NAMES = new Set(['详细', '卡片', '紧凑', '精简', '全部', '确认', '列表', '查看', '对比', '还原', '删除', '移除', '清除', '帮助', '说明'])
 
-const SAVE_REG = /^#(?:原神)?(?:保存|创建|新建)?(?:配装|装备)快照(?:\s+([\s\S]+))?$/
+const SAVE_REG = /^#(?:原神)?(?:保存|创建|新建)(?:配装|装备)?快照(?:\s+([\s\S]+))?$/
 const DIFF_REG = /^#(?:原神)?(?:(?:配装|装备)?快照对比|(?:对比|还原)(?:配装|装备)?快照)(?:\s*([\s\S]+))?$/
 const DEL_REG = /^#(?:原神)?(?:删除|移除|清除)(全部)?(?:配装|装备)?快照(?:\s*([\s\S]+))?$/
 
@@ -480,16 +480,6 @@ function parseDiffArgs (argText, snapshots) {
   }
 }
 
-function replyHelp (e) {
-  e.reply([
-    `• #保存装备快照 [名称]`,
-    '• #快照列表',
-    '• #快照对比 [编号/名称] [角色名] — 生成配装还原清单（默认对比 #1 最新快照）',
-    '• #删除快照 <编号1 编号2...> — 批量删除指定快照（#删除全部快照 确认 可清空）'
-  ].join('\n'))
-  return true
-}
-
 const ArtifactSnapshot = {
   /**
    * 在 #米游社更新面板 覆盖本地面板前捕获更新前状态（内存）
@@ -640,22 +630,6 @@ const ArtifactSnapshot = {
 
     const rawArg = (match[1] || '').trim()
 
-    // 兼容空格子指令写法，如 #保存装备快照 列表 / #装备快照 对比 1 / #装备快照 删除 2
-    if (/^(?:列表|查看)$/.test(rawArg)) {
-      return await ArtifactSnapshot.list(e)
-    }
-    if (/^(?:帮助|说明)$/.test(rawArg)) {
-      return replyHelp(e)
-    }
-    const subDiff = /^(?:对比|还原)(?:\s+([\s\S]+))?$/.exec(rawArg)
-    if (subDiff) {
-      return await ArtifactSnapshot.doDiff(e, subDiff[1] || '')
-    }
-    const subDel = /^(?:删除|移除|清除)(全部)?(?:\s+([\s\S]+))?$/.exec(rawArg)
-    if (subDel) {
-      return await ArtifactSnapshot.doRemove(e, Boolean(subDel[1]), subDel[2] || '')
-    }
-
     const uid = await resolveSelfUid(e)
     if (!uid) {
       return true
@@ -682,7 +656,7 @@ const ArtifactSnapshot = {
       unnamed = true
     } else {
       if (/^#?\d+$/.test(snapName)) {
-        e.reply('快照名称不能为纯数字，请换一个名称，如：#保存装备快照 幽境危战前')
+        e.reply('快照名称不能为纯数字，请换一个名称，如：#保存快照 幽境危战前')
         return true
       }
       if (RESERVED_NAMES.has(snapName)) {
@@ -721,7 +695,7 @@ const ArtifactSnapshot = {
       return true
     }
 
-    // 手动快照（含未指定名称）满 5 份时拦截并返回快照列表，提示用户删除旧手动快照
+    // 手动快照（含未指定名称）满上限时拦截并返回快照列表，提示用户删除旧手动快照
     if (!isOverwrite && manualCount >= MAX_MANUAL_SNAPSHOTS) {
       const img = await renderSnapshotListImage(e, uid, snapshots, extracted.panelUpdatedAt)
       const tip = `UID ${uid} 已保存 ${manualCount}/${MAX_MANUAL_SNAPSHOTS} 份手动快照。\n请先发送 #删除快照 1 3 5... 清理后再保存。`
@@ -792,7 +766,7 @@ const ArtifactSnapshot = {
 
     const store = readSnapshotStore(uid)
     if (store.snapshots.length === 0) {
-      e.reply(`UID ${uid} 暂无已保存的配装快照。\n发送 #保存装备快照 [名称] 即可保存当前面板配装。`)
+      e.reply(`UID ${uid} 暂无已保存的配装快照。\n发送 #保存快照 [名称] 即可保存当前面板配装。`)
       return true
     }
 
@@ -830,7 +804,7 @@ const ArtifactSnapshot = {
 
     const store = readSnapshotStore(uid)
     if (store.snapshots.length === 0) {
-      e.reply(`UID ${uid} 暂无已保存的配装快照，请先发送 #保存装备快照 [名称] 保存基准配装。`)
+      e.reply(`UID ${uid} 暂无已保存的配装快照，请先发送 #保存快照 [名称] 保存基准配装。`)
       return true
     }
 
