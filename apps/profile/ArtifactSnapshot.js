@@ -228,7 +228,7 @@ async function hasAnyBoundCkForUid (e, uid) {
   return found
 }
 
-async function ensureWritePermission (e, uid, store, actionText = '操作') {
+async function ensureSnapshotPermission (e, uid, store, actionText = '操作') {
   const hasSelfCk = isSelfCkUid(e, uid)
   if (e.isMaster || hasSelfCk) {
     return { allowed: true, hasSelfCk }
@@ -237,7 +237,7 @@ async function ensureWritePermission (e, uid, store, actionText = '操作') {
   const dbHasCk = await hasAnyBoundCkForUid(e, uid)
   const isProtected = dbHasCk !== null ? dbHasCk : Boolean(store?.ckProtected)
   if (isProtected) {
-    e.reply(`UID ${uid} 已绑定米游社 CK，为防止他人恶意操作，仅绑定该 UID 对应 CK 的账号可${actionText}快照`)
+    e.reply(`UID ${uid} 已绑定米游社 CK，仅绑定该 UID 对应 CK 的账号可${actionText}快照`)
     return { allowed: false, hasSelfCk: false }
   }
 
@@ -670,7 +670,7 @@ const ArtifactSnapshot = {
     }
 
     const store = readSnapshotStore(uid)
-    const perm = await ensureWritePermission(e, uid, store, '保存')
+    const perm = await ensureSnapshotPermission(e, uid, store, '保存')
     if (!perm.allowed) {
       return true
     }
@@ -765,6 +765,10 @@ const ArtifactSnapshot = {
     }
 
     const store = readSnapshotStore(uid)
+    const perm = await ensureSnapshotPermission(e, uid, store, '查看')
+    if (!perm.allowed) {
+      return true
+    }
     if (store.snapshots.length === 0) {
       e.reply(`UID ${uid} 暂无已保存的配装快照。\n发送 #保存快照 [名称] 即可保存当前面板配装。`)
       return true
@@ -803,6 +807,10 @@ const ArtifactSnapshot = {
     }
 
     const store = readSnapshotStore(uid)
+    const perm = await ensureSnapshotPermission(e, uid, store, '对比')
+    if (!perm.allowed) {
+      return true
+    }
     if (store.snapshots.length === 0) {
       e.reply(`UID ${uid} 暂无已保存的配装快照，请先发送 #保存快照 [名称] 保存基准配装。`)
       return true
@@ -904,7 +912,7 @@ const ArtifactSnapshot = {
     }
 
     const store = readSnapshotStore(uid)
-    const perm = await ensureWritePermission(e, uid, store, '删除')
+    const perm = await ensureSnapshotPermission(e, uid, store, '删除')
     if (!perm.allowed) {
       return true
     }
