@@ -222,7 +222,7 @@ async function hasAnyBoundCkForUid (e, uid) {
       }
     })
   } catch (err) {
-    console.log(err)
+    console.error('查询 UID 绑定 CK 状态失败:', err)
     return null
   }
   return found
@@ -271,7 +271,7 @@ async function resolveSelfUid (e) {
       uid = e.runtime.uid
     }
   } catch (err) {
-    console.log(err)
+    console.error('解析用户绑定 UID 失败:', err)
   }
 
   uid = String(uid || '').trim()

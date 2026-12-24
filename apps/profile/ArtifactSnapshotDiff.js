@@ -265,7 +265,6 @@ export function normalizeArtifact (slot, raw, keyTitleMap = null) {
   const attrSig = sortedAttrs.map(a => `${a.key}:${a.upNum}:${a.valText}`).join(',')
   const fp = `${slotIdx}|${name}|${star}|${level}|${mainKey}|${attrSig}`
 
-  const compactAttrsText = attrs.map(a => `${a.shortTitle}${a.valText}`).join(' · ')
   const compactAttrsLines = []
   const compact4Lines = []
   if (attrs.length > 0) {
@@ -277,7 +276,6 @@ export function normalizeArtifact (slot, raw, keyTitleMap = null) {
     compact4Lines.push(attrs.slice(2, 4).map(a => `${a.shortTitle}${a.valText}`).join('·'))
   }
   const shortDesc = `${setAbbr}·${main.shortTitle}${SLOT_SHORT_NAMES[slotIdx]}+${level}`
-  const fullDesc = `${setName || name} · ${main.shortTitle} +${level}`
 
   return {
     slot: slotIdx,
@@ -292,11 +290,9 @@ export function normalizeArtifact (slot, raw, keyTitleMap = null) {
     main,
     attrs,
     sortedAttrs,
-    compactAttrsText,
     compactAttrsLines,
     compact4Lines,
     shortDesc,
-    fullDesc,
     mark: '',
     markClass: '',
     fp
@@ -871,8 +867,7 @@ export function diffSnapshot (snapshot, currentState, options = {}) {
       weapon: state.weaponNeed,
       weaponAsCard: Boolean(state.weaponNeed && [1, 2, 4, 5].includes(sortedArtis.length)),
       compactCols: sortedArtis.length >= 5 ? 5 : (sortedArtis.length === 4 ? 4 : 3),
-      artis: sortedArtis,
-      hasOddArtis: sortedArtis.length % 2 === 1
+      artis: sortedArtis
     })
   }
 
