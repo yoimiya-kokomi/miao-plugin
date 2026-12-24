@@ -65,16 +65,16 @@ const DETAIL_ATTR_TITLES = {
 
 const MAIN_SHORT_TITLES = {
   hpPlus: '生命',
-  hp: '生命%',
+  hp: '生命',
   atkPlus: '攻击',
-  atk: '攻击%',
+  atk: '攻击',
   defPlus: '防御',
-  def: '防御%',
-  cpct: '暴击%',
-  cdmg: '暴伤%',
+  def: '防御',
+  cpct: '暴击',
+  cdmg: '爆伤',
   mastery: '精通',
-  recharge: '充能%',
-  heal: '治疗%',
+  recharge: '充能',
+  heal: '治疗',
   phy: '物伤',
   pyro: '火伤',
   hydro: '水伤',
@@ -189,8 +189,25 @@ export function normalizeWeapon (raw) {
   }
 }
 
+/**
+ * 当槽位在游戏内被脱空时，miao-plugin 会把 level 置为 0，却保留原先的高强化 attrIds（词条总次数超过该星级+等级的物理上限）。
+ * 例如五星 +0 圣遗物最多只有 4 条初始词条，出现 5~9 条 attrIds 必然是已脱空的残留数据。
+ */
+export function isGhostEmptyArtifact (raw) {
+  if (!raw || !Array.isArray(raw.attrIds)) {
+    return false
+  }
+  const star = Number(raw.star) || 5
+  const level = Number(raw.level) || 0
+  const maxRolls = Math.max(1, star - 1) + Math.floor(level / 4)
+  return raw.attrIds.length > maxRolls
+}
+
 export function normalizeArtifact (slot, raw, keyTitleMap = null) {
   if (!raw || !raw.name || !raw.mainId || !Array.isArray(raw.attrIds)) {
+    return null
+  }
+  if (isGhostEmptyArtifact(raw)) {
     return null
   }
   const slotIdx = Number(slot)
@@ -313,6 +330,13 @@ export function isUpgradedArtifact (oldArti, newArti) {
     return false
   }
   if (newArti.level <= oldArti.level) {
+    return false
+  }
+  const oldTier = Math.floor(oldArti.level / 4)
+  const newTier = Math.floor(newArti.level / 4)
+  const oldRolls = oldArti.sortedAttrs.reduce((sum, a) => sum + (Number(a.upNum) || 0), 0)
+  const newRolls = newArti.sortedAttrs.reduce((sum, a) => sum + (Number(a.upNum) || 0), 0)
+  if (newTier > oldTier && newRolls <= oldRolls) {
     return false
   }
   const newMap = new Map(newArti.sortedAttrs.map(a => [a.key, a]))
@@ -715,9 +739,31 @@ export function diffSnapshot (snapshot, currentState, options = {}) {
         curLevel: match.item.level
       }
     } else {
-      // 未在其他角色身上找到：若快照原件未满级，提示“在背包/或已强化”
-      need.location = {
-        type: need.snapItem.level < 20 ? 'bag_or_upgraded' : 'bag'
+      // 兜底：若该件当前正穿在另一名（本轮未判定变动的）角色身上，仍应准确指向该角色而非误报背包
+      let fallbackHolder = null
+      for (const [cid, av] of Object.entries(curMap)) {
+        if (cid === need.charId) continue
+        const candidate = av.artis?.[need.slot]
+        if (candidate && isSameArtifact(need.snapItem, candidate)) {
+          fallbackHolder = av
+          break
+        }
+      }
+      if (fallbackHolder) {
+        need.location = {
+          type: 'char',
+          charId: fallbackHolder.id,
+          name: fallbackHolder.name,
+          abbr: fallbackHolder.abbr,
+          face: fallbackHolder.face,
+          side: fallbackHolder.side,
+          curLevel: fallbackHolder.artis[need.slot].level
+        }
+      } else {
+        // 未在其他角色身上找到：若快照原件未满级，提示“在背包/或已强化”
+        need.location = {
+          type: need.snapItem.level < 20 ? 'bag_or_upgraded' : 'bag'
+        }
       }
     }
   }

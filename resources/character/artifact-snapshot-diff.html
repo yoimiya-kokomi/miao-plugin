@@ -2,7 +2,7 @@
 
 {{block 'css'}}
 <link rel="stylesheet" type="text/css" href="{{_res_path}}/stat/common.css?v=1.0"/>
-<link rel="stylesheet" type="text/css" href="{{_res_path}}/character/artifact-snapshot-diff.css?v=1.0"/>
+<link rel="stylesheet" type="text/css" href="{{_res_path}}/character/artifact-snapshot-diff.css?v=1.1"/>
 {{/block}}
 
 {{block 'main'}}
@@ -214,7 +214,8 @@
               </li>
               {{each item.snapItem.attrs attr}}
               <li class="{{attr.weightClass || 'useful'}}">
-                <span class="attr-title"><i class="up-num up-{{attr.upNum > 6 ? 6 : attr.upNum}}"></i>{{attr.title}}</span>
+                <span class="attr-title">{{attr.title}}</span>
+                <i class="up-num up-{{attr.upNum > 6 ? 6 : attr.upNum}}"></i>
                 <span class="attr-val">+{{attr.valText}}</span>
               </li>
               {{/each}}

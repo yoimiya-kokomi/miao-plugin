@@ -713,6 +713,10 @@ body,
   background-size: auto 500%;
   background-position: 0 0;
   flex-shrink: 0;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
 }
 
 .arti-attrs li i.up-num.up-5 {
