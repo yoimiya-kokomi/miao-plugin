@@ -1,3 +1,6 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import zlib from 'node:zlib'
 import { Common, Data } from '#miao'
 import { Button, Character, Player } from '#miao.models'
 import moment from '../../components/Moment.js'
@@ -8,8 +11,9 @@ import {
 } from './ArtifactSnapshotDiff.js'
 
 const SNAPSHOT_DIR = '/data/UserData/snapshot/gs'
-const MAX_MANUAL_SNAPSHOTS = 5
+const MAX_MANUAL_SNAPSHOTS = 50
 const MAX_AUTO_SNAPSHOTS = 5
+const COMPACT_LIST_THRESHOLD = 10
 const MAX_NAME_LENGTH = 20
 const UID_REG = /^(?:18|[1-9])\d{8}$/
 
@@ -26,8 +30,89 @@ function isSrMessage (e) {
   return Boolean(e.isSr || /星铁|遗器/.test(rawMsg) || rawMsg.startsWith('*'))
 }
 
-function getSnapshotFile (uid) {
-  return `${SNAPSHOT_DIR}/${uid}.json`
+function getRootAbsDir () {
+  return path.join(Data.getRoot('root'), SNAPSHOT_DIR)
+}
+
+function getUidDir (uid) {
+  return path.join(getRootAbsDir(), String(uid))
+}
+
+function getIndexAbsFile (uid) {
+  return path.join(getUidDir(uid), 'index.json')
+}
+
+function sanitizeSnapId (id) {
+  return String(id || '').replace(/[^a-zA-Z0-9_-]/g, '')
+}
+
+function getSnapshotDataAbsFile (uid, id) {
+  const safeId = sanitizeSnapId(id)
+  if (!safeId) {
+    return ''
+  }
+  return path.join(getUidDir(uid), `${safeId}.json.gz`)
+}
+
+function writeSnapshotPayload (uid, id, avatars) {
+  const dir = getUidDir(uid)
+  fs.mkdirSync(dir, { recursive: true })
+  const file = getSnapshotDataAbsFile(uid, id)
+  if (!file) {
+    return false
+  }
+  const gz = zlib.gzipSync(JSON.stringify({ id, avatars: avatars || {} }))
+  fs.writeFileSync(file, gz)
+  return true
+}
+
+function readSnapshotPayload (uid, snapMeta) {
+  if (!snapMeta) {
+    return {}
+  }
+  // 兼容若内存对象已直接携带 avatars
+  if (snapMeta.avatars && typeof snapMeta.avatars === 'object') {
+    return snapMeta.avatars
+  }
+  const file = getSnapshotDataAbsFile(uid, snapMeta.id)
+  if (!file || !fs.existsSync(file)) {
+    return {}
+  }
+  try {
+    const raw = zlib.gunzipSync(fs.readFileSync(file)).toString('utf8')
+    const parsed = JSON.parse(raw)
+    return parsed?.avatars && typeof parsed.avatars === 'object' ? parsed.avatars : {}
+  } catch (err) {
+    console.error(`读取快照压缩文件失败: ${file}`, err)
+    return {}
+  }
+}
+
+function deleteSnapshotPayload (uid, id) {
+  const file = getSnapshotDataAbsFile(uid, id)
+  if (file && fs.existsSync(file)) {
+    try {
+      fs.unlinkSync(file)
+    } catch (err) {
+      console.error(`删除快照文件失败: ${file}`, err)
+    }
+  }
+}
+
+function clearAllSnapshotPayloads (uid) {
+  const dir = getUidDir(uid)
+  if (!fs.existsSync(dir)) {
+    return
+  }
+  try {
+    for (const name of fs.readdirSync(dir)) {
+      if (name.endsWith('.json.gz')) {
+        fs.unlinkSync(path.join(dir, name))
+      }
+    }
+  } catch (err) {
+    console.error(`清理快照目录失败: ${dir}`, err)
+  }
 }
 
 function formatTime (ts) {
@@ -42,28 +127,70 @@ function formatAutoName (ts) {
   return moment(new Date(ts)).format('MM-DD HH:mm')
 }
 
-function readSnapshotStore (uid) {
-  const data = Data.readJSON(getSnapshotFile(uid), 'root')
-  const snapshots = Array.isArray(data?.snapshots) ? data.snapshots : []
-  snapshots.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0))
+function toMetaEntry (snap) {
+  const auto = isAutoSnapshot(snap)
   return {
-    version: 1,
-    uid: String(uid),
-    ckProtected: Boolean(data?.ckProtected),
-    snapshots
+    id: snap.id,
+    name: snap.name,
+    isAuto: auto,
+    autoNamed: auto,
+    createdAt: Number(snap.createdAt) || 0,
+    panelUpdatedAt: Number(snap.panelUpdatedAt) || 0,
+    avatarCount: Number(snap.avatarCount) || Object.keys(snap.avatars || {}).length
   }
 }
 
 function writeSnapshotStore (uid, snapshots, ckProtected = false) {
-  Data.createDir(SNAPSHOT_DIR, 'root')
-  const sorted = [...snapshots].sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0))
-  Data.writeJSON(getSnapshotFile(uid), {
-    version: 1,
+  const dir = getUidDir(uid)
+  fs.mkdirSync(dir, { recursive: true })
+  const sorted = snapshots
+    .map(toMetaEntry)
+    .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0))
+  fs.writeFileSync(getIndexAbsFile(uid), JSON.stringify({
+    version: 2,
     uid: String(uid),
     ckProtected: Boolean(ckProtected),
     snapshots: sorted
-  }, 'root')
+  }))
   return sorted
+}
+
+function readSnapshotStore (uid) {
+  const indexFile = getIndexAbsFile(uid)
+  if (!fs.existsSync(indexFile)) {
+    return {
+      version: 2,
+      uid: String(uid),
+      ckProtected: false,
+      snapshots: []
+    }
+  }
+  try {
+    const data = JSON.parse(fs.readFileSync(indexFile, 'utf8'))
+    const snapshots = Array.isArray(data?.snapshots) ? data.snapshots.map(toMetaEntry) : []
+    snapshots.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0))
+    return {
+      version: 2,
+      uid: String(uid),
+      ckProtected: Boolean(data?.ckProtected),
+      snapshots
+    }
+  } catch (err) {
+    console.error(`读取快照索引失败: ${indexFile}`, err)
+    return {
+      version: 2,
+      uid: String(uid),
+      ckProtected: false,
+      snapshots: []
+    }
+  }
+}
+
+function loadFullSnapshot (uid, snapMeta) {
+  return {
+    ...snapMeta,
+    avatars: readSnapshotPayload(uid, snapMeta)
+  }
 }
 
 function isSelfCkUid (e, uid) {
@@ -195,6 +322,7 @@ function buildListRenderData (uid, snapshots, currentPanelTime) {
     manualCount,
     autoCount,
     count: snapshots.length,
+    isCompactList: snapshots.length > COMPACT_LIST_THRESHOLD,
     currentPanelTimeText: formatTime(currentPanelTime),
     snapshots: snapshots.map((snap, idx) => {
       const auto = isAutoSnapshot(snap)
@@ -206,7 +334,7 @@ function buildListRenderData (uid, snapshots, currentPanelTime) {
         autoNamed: auto,
         createdAtText: formatTime(snap.createdAt),
         panelUpdatedAtText: formatTime(snap.panelUpdatedAt),
-        avatarCount: Number(snap.avatarCount) || Object.keys(snap.avatars || {}).length
+        avatarCount: Number(snap.avatarCount) || 0
       }
     })
   }
@@ -417,7 +545,7 @@ const ArtifactSnapshot = {
 
       // 若更新前状态与当前最新一份快照配装完全一致（双向无变动），避免重复保存
       if (snapshots.length > 0) {
-        const latest = snapshots[0]
+        const latest = loadFullSnapshot(uid, snapshots[0])
         const preState = {
           avatars: preSnapshot.avatars,
           avatarCount: preSnapshot.avatarCount,
@@ -460,19 +588,23 @@ const ArtifactSnapshot = {
           }
         })
         if (oldestAutoIdx !== -1) {
-          snapshots.splice(oldestAutoIdx, 1)
+          const evicted = snapshots.splice(oldestAutoIdx, 1)[0]
+          if (evicted?.id) {
+            deleteSnapshotPayload(uid, evicted.id)
+          }
         }
       }
 
+      const newId = `${now}-${Math.random().toString(36).slice(2, 6)}`
+      writeSnapshotPayload(uid, newId, preSnapshot.avatars)
       snapshots.unshift({
-        id: `${now}-${Math.random().toString(36).slice(2, 6)}`,
+        id: newId,
         name: snapName,
         isAuto: true,
         autoNamed: true,
         createdAt: now,
         panelUpdatedAt: preSnapshot.panelUpdatedAt,
-        avatarCount: preSnapshot.avatarCount,
-        avatars: preSnapshot.avatars
+        avatarCount: preSnapshot.avatarCount
       })
       writeSnapshotStore(uid, snapshots, true)
       global.Bot?.logger?.mark?.(`【配装快照】UID:${uid} 已自动留存更新前快照「${snapName}」（检测到 ${postDiff.summary.totalChanges} 件装备变动）`)
@@ -587,19 +719,23 @@ const ArtifactSnapshot = {
       return true
     }
 
+    const newId = `${now}-${Math.random().toString(36).slice(2, 6)}`
     const newSnap = {
-      id: `${now}-${Math.random().toString(36).slice(2, 6)}`,
+      id: newId,
       name: snapName,
       isAuto: false,
       autoNamed: false,
       createdAt: now,
       panelUpdatedAt: extracted.panelUpdatedAt,
-      avatarCount: extracted.avatarCount,
-      avatars: extracted.avatars
+      avatarCount: extracted.avatarCount
     }
 
+    writeSnapshotPayload(uid, newId, extracted.avatars)
     if (isOverwrite) {
-      snapshots.splice(finalExistingIdx, 1)
+      const oldSnap = snapshots.splice(finalExistingIdx, 1)[0]
+      if (oldSnap?.id && oldSnap.id !== newId) {
+        deleteSnapshotPayload(uid, oldSnap.id)
+      }
     }
     snapshots.unshift(newSnap)
     const saved = writeSnapshotStore(uid, snapshots, store.ckProtected || perm.hasSelfCk)
@@ -679,7 +815,7 @@ const ArtifactSnapshot = {
     }
 
     const target = parsed.selected || { snapshot: store.snapshots[0], index: 1 }
-    const snapshot = target.snapshot
+    const snapshot = loadFullSnapshot(uid, target.snapshot)
 
     const player = Player.create(uid, 'gs')
     if (!player || !player.hasProfile) {
@@ -770,6 +906,7 @@ const ArtifactSnapshot = {
         e.reply(`确认要清空 UID ${uid} 的全部 ${snapshots.length} 份配装快照吗？\n请发送 #删除全部快照 确认 以执行清空。`)
         return true
       }
+      clearAllSnapshotPayloads(uid)
       writeSnapshotStore(uid, [], store.ckProtected || perm.hasSelfCk)
       e.reply(`已清空 UID ${uid} 的全部 ${snapshots.length} 份配装快照。`)
       return true
@@ -819,6 +956,9 @@ const ArtifactSnapshot = {
     snapshots.forEach((snap, idx) => {
       if (removeIdxSet.has(idx)) {
         removedLabels.push(`#${idx + 1} ${snap.name}`)
+        if (snap?.id) {
+          deleteSnapshotPayload(uid, snap.id)
+        }
       } else {
         remaining.push(snap)
       }

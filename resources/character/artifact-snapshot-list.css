@@ -133,6 +133,30 @@ body,
   font-size: 15px;
 }
 
+/* 快照数超过 10 份（约 1 屏）时自动收紧行高 */
+.list-table.is-compact .th {
+  padding: 9px 10px;
+}
+
+.list-table.is-compact .td {
+  padding: 8px 10px;
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.list-table.is-compact .col-idx,
+.list-table.is-compact .col-name {
+  font-size: 14px;
+}
+
+.list-table.is-compact .col-time {
+  font-size: 12.5px;
+}
+
+.list-table.is-compact .col-cnt {
+  font-size: 13.5px;
+}
+
 .snap-name {
   word-break: break-all;
 }
