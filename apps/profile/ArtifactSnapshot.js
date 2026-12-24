@@ -536,34 +536,41 @@ const ArtifactSnapshot = {
         return false
       }
 
-      // 若本次更新没有任何角色武器或圣遗物变动，不写入冗余自动快照
+      // 双向检测本次更新是否有真实武器或圣遗物变动（兼顾仅往空槽位新穿装备的场景）
       const preAsSnap = {
         createdAt: preSnapshot.capturedAt,
         avatars: preSnapshot.avatars
       }
+      const postAsSnap = {
+        createdAt: Date.now(),
+        avatars: postState.avatars
+      }
+      const preAsState = {
+        avatars: preSnapshot.avatars,
+        avatarCount: preSnapshot.avatarCount,
+        panelUpdatedAt: preSnapshot.panelUpdatedAt
+      }
       const postDiff = diffSnapshot(preAsSnap, postState)
-      if (!postDiff || postDiff.summary.totalChanges === 0) {
+      const reverseDiff = diffSnapshot(postAsSnap, preAsState)
+      const changeCount = (postDiff?.summary?.totalChanges || 0) + (reverseDiff?.summary?.totalChanges || 0)
+      if (changeCount === 0) {
         return false
       }
 
       const store = readSnapshotStore(uid)
       const snapshots = store.snapshots
 
-      // 若更新前状态与当前最新一份快照配装完全一致（双向无变动），避免重复保存
-      if (snapshots.length > 0) {
-        const latest = loadFullSnapshot(uid, snapshots[0])
-        const preState = {
-          avatars: preSnapshot.avatars,
-          avatarCount: preSnapshot.avatarCount,
-          panelUpdatedAt: preSnapshot.panelUpdatedAt
+      // 仅与最新一条自动快照双向去重（不再因与手动快照相同而跳过自动保底留存）
+      const latestAutoMeta = snapshots.find(s => isAutoSnapshot(s))
+      if (latestAutoMeta) {
+        const latestAuto = loadFullSnapshot(uid, latestAutoMeta)
+        const latestAutoAsState = {
+          avatars: latestAuto.avatars || {},
+          avatarCount: Object.keys(latestAuto.avatars || {}).length,
+          panelUpdatedAt: latestAuto.panelUpdatedAt || 0
         }
-        const latestAsState = {
-          avatars: latest.avatars || {},
-          avatarCount: Object.keys(latest.avatars || {}).length,
-          panelUpdatedAt: latest.panelUpdatedAt || 0
-        }
-        const d1 = diffSnapshot(latest, preState)
-        const d2 = diffSnapshot(preAsSnap, latestAsState)
+        const d1 = diffSnapshot(latestAuto, preAsState)
+        const d2 = diffSnapshot(preAsSnap, latestAutoAsState)
         if (d1 && d2 && d1.summary.totalChanges === 0 && d2.summary.totalChanges === 0) {
           return false
         }
@@ -613,9 +620,10 @@ const ArtifactSnapshot = {
         avatarCount: preSnapshot.avatarCount
       })
       writeSnapshotStore(uid, snapshots, true)
-      global.Bot?.logger?.mark?.(`【配装快照】UID:${uid} 已自动留存更新前快照「${snapName}」（检测到 ${postDiff.summary.totalChanges} 件装备变动）`)
+      global.Bot?.logger?.mark?.(`【配装快照】UID:${uid} 已自动留存更新前快照「${snapName}」（检测到 ${Math.max(postDiff?.summary?.totalChanges || 0, reverseDiff?.summary?.totalChanges || 0)} 处装备变动）`)
       return true
-    } catch {
+    } catch (err) {
+      global.logger?.error?.(`【配装快照】自动留存快照异常: ${err?.message || err}`)
       return false
     }
   },
