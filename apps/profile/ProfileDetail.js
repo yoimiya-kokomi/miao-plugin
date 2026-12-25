@@ -198,6 +198,10 @@ let ProfileDetail = {
     artisDetail.allAttr = allAttr
 
     let artisKeyTitle = Artifact.getArtisKeyTitle(game)
+    let snapshotNotice = null
+    if (typeof e._snapshotCompare?.apply === 'function') {
+      snapshotNotice = await e._snapshotCompare.apply({ profile, enemyLv, mode, params, artisDetail, dmgCalc })
+    }
     let data = profile.getData('name,abbr,cons,exCons,level,talent,dataSource,updateTime,imgs,costumeSplash')
     // 加强版本（Pro）面板沿用原角色名展示
     data.name = char.displayName
@@ -254,7 +258,8 @@ let ProfileDetail = {
       bodyClass: `char-${char.name}`,
       mode,
       wCfg,
-      changeProfile: e._profileMsg
+      changeProfile: e._profileMsg,
+      snapshotNotice
     }
     // 渲染图像
     const msgRes = await e.reply([await Common.render('character/profile-detail', renderData, { e, scale: 1.6, retType: 'base64' }), new Button(e).profile(char, uid)])

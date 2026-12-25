@@ -52,6 +52,13 @@ app.reg({
     rule: /^#(?:原神)?(?:保存|创建|新建)(?:配装|装备)?快照(?:\s+[\s\S]+)?$/
   },
 
+  artifactSnapshotPanel: {
+    name: '装备快照面板',
+    desc: '查看快照中的角色面板/伤害/圣遗物',
+    fn: ArtifactSnapshot.panel,
+    rule: /^#(?:原神)?(?:配装|装备)?快照(面板|伤害|圣遗物)(?:\s*[\s\S]+)?$/
+  },
+
   profileDetail: {
     name: '角色面板',
     fn: ProfileDetail.detail,

@@ -9,6 +9,7 @@ import {
   diffSnapshot,
   extractPlayerAvatars
 } from './ArtifactSnapshotDiff.js'
+import { renderSnapshotPanel } from './ArtifactSnapshotPanel.js'
 
 const SNAPSHOT_DIR = '/data/UserData/snapshot/gs'
 const MAX_MANUAL_SNAPSHOTS = 50
@@ -18,7 +19,7 @@ const MAX_CHARS_PER_DIFF_IMAGE = 20
 const MAX_NAME_LENGTH = 20
 const UID_REG = /^(?:18|[1-9])\d{8}$/
 
-const RESERVED_NAMES = new Set(['详细', '卡片', '紧凑', '精简', '全部', '确认', '列表', '查看', '对比', '还原', '删除', '移除', '清除', '帮助', '说明'])
+const RESERVED_NAMES = new Set(['详细', '卡片', '紧凑', '精简', '全部', '确认', '列表', '查看', '对比', '还原', '删除', '移除', '清除', '帮助', '说明', '当前', '最新', '面板', '伤害', '圣遗物'])
 
 const SAVE_REG = /^#(?:原神)?(?:保存|创建|新建)(?:配装|装备)?快照(?:\s+([\s\S]+))?$/
 const DIFF_REG = /^#(?:原神)?(?:(?:配装|装备)?快照对比|(?:对比|还原)(?:配装|装备)?快照)(?:\s*([\s\S]+))?$/
@@ -1001,6 +1002,20 @@ const ArtifactSnapshot = {
     }
     e.reply(lines.join('\n'))
     return true
+  },
+
+  async panel (e) {
+    return await renderSnapshotPanel(e, {
+      isSrMessage,
+      resolveSelfUid,
+      readSnapshotStore,
+      loadFullSnapshot,
+      ensureSnapshotPermission,
+      findSnapshotBySelector,
+      resolveCharacterIds,
+      splitTokens,
+      formatTime
+    })
   }
 }
 
