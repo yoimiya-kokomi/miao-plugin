@@ -42,6 +42,10 @@ export const helpList = [{
     title: '#圣遗物列表 #雷神圣遗物',
     desc: '查看圣遗物列表 / 评分详情'
   }, {
+    icon: 65,
+    title: '#快照列表 #保存快照',
+    desc: '保存配装快照供以后对照还原'
+  }, {
     icon: 79,
     title: '#面板帮助',
     desc: '面板替换及其他帮助信息'

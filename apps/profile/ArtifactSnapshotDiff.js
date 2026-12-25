@@ -208,6 +208,21 @@ export function isGhostEmptyArtifact (raw) {
   return raw.attrIds.length > maxRolls
 }
 
+/**
+ * 过滤掉原始圣遗物表中的幽灵空槽残留数据，供构造临时 Avatar 评分或历史面板渲染复用
+ */
+export function filterCleanArtis (rawArtis) {
+  const clean = {}
+  if (rawArtis && typeof rawArtis === 'object') {
+    for (const [slot, slotData] of Object.entries(rawArtis)) {
+      if (slotData && !isGhostEmptyArtifact(slotData)) {
+        clean[slot] = slotData
+      }
+    }
+  }
+  return clean
+}
+
 export function normalizeArtifact (slot, raw, keyTitleMap = null) {
   if (!raw || !raw.name || !raw.mainId || !Array.isArray(raw.attrIds)) {
     return null
@@ -621,6 +636,7 @@ function attachSnapshotArtisMark (rawSnapAvatar, artiNeeds) {
   try {
     const tempAvatar = Avatar.create({
       ...rawSnapAvatar,
+      artis: filterCleanArtis(rawSnapAvatar.artis),
       _source: rawSnapAvatar.source || 'share',
       talent: rawSnapAvatar.talent || { a: 1, e: 1, q: 1 }
     }, 'gs')

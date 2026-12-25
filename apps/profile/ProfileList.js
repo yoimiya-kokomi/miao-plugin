@@ -28,7 +28,7 @@ const ProfileList = {
       e._isReplyed = true
     } else {
       if (preSnapshot) {
-        ArtifactSnapshot.commitAutoSnapshot(player, preSnapshot)
+        await ArtifactSnapshot.commitAutoSnapshot(player, preSnapshot)
       }
       let ret = {}
       lodash.forEach(player._update, (id) => {

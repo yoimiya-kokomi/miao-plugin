@@ -76,6 +76,18 @@ export const cfgSchema = {
         key: '面板替换',
         def: true
       },
+      artifactSnapshot: {
+        title: '装备快照',
+        key: '装备快照',
+        def: true,
+        desc: '原神 #装备快照 系列功能（保存/列表/对比/历史面板），关闭后将禁用全部快照指令与自动快照'
+      },
+      autoSnapshot: {
+        title: '自动留存快照',
+        key: '自动快照',
+        def: true,
+        desc: '执行 #米游社更新面板 且检测到配装变动时，自动留存更新前配装到自动快照（上限5份）'
+      },
       groupRank: {
         title: '群面板排名',
         key: '排名',
