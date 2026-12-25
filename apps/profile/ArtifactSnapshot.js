@@ -6,6 +6,7 @@ import { Button, Character, Player } from '#miao.models'
 import moment from '../../components/Moment.js'
 import {
   DETAIL_MODE_ARTI_LIMIT,
+  countEquipmentChanges,
   diffSnapshot,
   extractPlayerAvatars
 } from './ArtifactSnapshotDiff.js'
@@ -19,7 +20,8 @@ const MAX_CHARS_PER_DIFF_IMAGE = 20
 const MAX_NAME_LENGTH = 20
 const UID_REG = /^(?:18|[1-9])\d{8}$/
 
-const RESERVED_NAMES = new Set(['详细', '卡片', '紧凑', '精简', '全部', '确认', '列表', '查看', '对比', '还原', '删除', '移除', '清除', '帮助', '说明', '当前', '最新', '面板', '伤害', '圣遗物'])
+const RESERVED_NAMES = new Set(['详细', '卡片', '紧凑', '精简', '全部', '确认', '列表', '查看', '对比', '还原', '删除', '移除', '清除', '帮助', '说明', '当前', '最新', '现在', '现面板', '面板', '伤害', '圣遗物'])
+const NAME_SEP_REG = /[\s,，、/]/
 
 const SAVE_REG = /^#(?:原神)?(?:保存|创建|新建)(?:配装|装备)?快照(?:\s+([\s\S]+))?$/
 const DIFF_REG = /^#(?:原神)?(?:(?:配装|装备)?快照对比|(?:对比|还原)(?:配装|装备)?快照)(?:\s*([\s\S]+))?$/
@@ -29,7 +31,7 @@ Data.createDir(SNAPSHOT_DIR, 'root')
 
 function isSrMessage (e) {
   const rawMsg = (e.original_msg || e.msg || '').trim()
-  return Boolean(e.isSr || /星铁|遗器/.test(rawMsg) || rawMsg.startsWith('*'))
+  return Boolean(e.isSr || rawMsg.startsWith('*') || /^#星铁/.test(rawMsg))
 }
 
 function getRootAbsDir () {
@@ -558,23 +560,8 @@ const ArtifactSnapshot = {
         return false
       }
 
-      // 双向检测本次更新是否有真实武器或圣遗物变动（兼顾仅往空槽位新穿装备的场景）
-      const preAsSnap = {
-        createdAt: preSnapshot.capturedAt,
-        avatars: preSnapshot.avatars
-      }
-      const postAsSnap = {
-        createdAt: Date.now(),
-        avatars: postState.avatars
-      }
-      const preAsState = {
-        avatars: preSnapshot.avatars,
-        avatarCount: preSnapshot.avatarCount,
-        panelUpdatedAt: preSnapshot.panelUpdatedAt
-      }
-      const postDiff = diffSnapshot(preAsSnap, postState)
-      const reverseDiff = diffSnapshot(postAsSnap, preAsState)
-      const changeCount = (postDiff?.summary?.totalChanges || 0) + (reverseDiff?.summary?.totalChanges || 0)
+      // 轻量纯指纹双向检测本次更新是否有真实武器或圣遗物变动（兼顾空槽位新穿装备，不跑评分/UI组装）
+      const changeCount = countEquipmentChanges(preSnapshot.avatars, postState.avatars, { ignoreUpgrades: true })
       if (changeCount === 0) {
         return false
       }
@@ -586,14 +573,7 @@ const ArtifactSnapshot = {
       const latestAutoMeta = snapshots.find(s => isAutoSnapshot(s))
       if (latestAutoMeta) {
         const latestAuto = loadFullSnapshot(uid, latestAutoMeta)
-        const latestAutoAsState = {
-          avatars: latestAuto.avatars || {},
-          avatarCount: Object.keys(latestAuto.avatars || {}).length,
-          panelUpdatedAt: latestAuto.panelUpdatedAt || 0
-        }
-        const d1 = diffSnapshot(latestAuto, preAsState)
-        const d2 = diffSnapshot(preAsSnap, latestAutoAsState)
-        if (d1 && d2 && d1.summary.totalChanges === 0 && d2.summary.totalChanges === 0) {
+        if (countEquipmentChanges(latestAuto.avatars, preSnapshot.avatars, { ignoreUpgrades: false }) === 0) {
           return false
         }
       }
@@ -642,7 +622,7 @@ const ArtifactSnapshot = {
         avatarCount: preSnapshot.avatarCount
       })
       writeSnapshotStore(uid, snapshots, true)
-      global.Bot?.logger?.mark?.(`【配装快照】UID:${uid} 已自动留存更新前快照「${snapName}」（检测到 ${Math.max(postDiff?.summary?.totalChanges || 0, reverseDiff?.summary?.totalChanges || 0)} 处装备变动）`)
+      global.Bot?.logger?.mark?.(`【配装快照】UID:${uid} 已自动留存更新前快照「${snapName}」（检测到 ${changeCount} 处装备变动）`)
       return true
     } catch (err) {
       global.logger?.error?.(`【配装快照】自动留存快照异常: ${err?.message || err}`)
@@ -689,6 +669,10 @@ const ArtifactSnapshot = {
     } else {
       if (/^#?\d+$/.test(snapName)) {
         e.reply('快照名称不能为纯数字，请换一个名称，如：#保存快照 幽境危战前')
+        return true
+      }
+      if (NAME_SEP_REG.test(snapName)) {
+        e.reply('快照名称不能包含空格或分隔符（, 、 /），请换一个名称，如：#保存快照 幽境危战前')
         return true
       }
       if (RESERVED_NAMES.has(snapName)) {
@@ -876,11 +860,14 @@ const ArtifactSnapshot = {
       const scopeText = parsed.filterCharNames.length > 0
         ? `（筛选角色：${parsed.filterCharNames.join('、')}）`
         : ''
+      const emptyFillLine = result.emptyFilledHints.length > 0
+        ? `\n另有原空槽位新穿装备（按需手动卸下）：${result.emptyFilledHints.join('、')}`
+        : ''
       const refreshHint = result.summary.refreshedAfterSnap === 0
         ? '\n提示：快照保存后尚无角色面板变动，请先发送 #米游社更新面板 或 #更新面板 再对比。'
         : `\n快照后已刷新面板角色：${result.summary.refreshedAfterSnap}/${result.summary.totalSnapAvatars} 名`
       e.reply([
-        `UID ${uid} 与快照「#${target.index} ${snapshot.name}」（${snapTimeText}）对比完成${scopeText}：未发现配装变动。`,
+        `UID ${uid} 与快照「#${target.index} ${snapshot.name}」（${snapTimeText}）对比完成${scopeText}：未发现需还原的原有配装变动。${emptyFillLine}`,
         `当前本地面板最近更新：${curPanelTimeText}${refreshHint}`
       ].join('\n'))
       return true

@@ -369,6 +369,90 @@ export function isUpgradedWeapon (oldW, newW) {
   return newW.level >= oldW.level && newW.affix >= oldW.affix && oldW.fp !== newW.fp
 }
 
+function rawWeaponFastKey (raw) {
+  if (!raw || !raw.name) {
+    return ''
+  }
+  return `${raw.name}|${Number(raw.level) || 1}|${Number(raw.affix) || 1}`
+}
+
+function rawArtiFastKey (raw) {
+  if (!raw || !raw.name || !raw.mainId || !Array.isArray(raw.attrIds) || isGhostEmptyArtifact(raw)) {
+    return ''
+  }
+  const attrSig = raw.attrIds.map(String).sort().join(',')
+  return `${raw.name}|${Number(raw.star) || 5}|${Number(raw.level) || 0}|${raw.mainId}|${attrSig}`
+}
+
+/**
+ * 轻量纯指纹装备差异计数（供自动快照检测与去重使用，跳过角色资源加载、圣遗物评分与 UI 卡片组装）
+ * @param {object} avatarsA
+ * @param {object} avatarsB
+ * @param {object} options { ignoreUpgrades?: boolean }
+ * @returns {number}
+ */
+export function countEquipmentChanges (avatarsA = {}, avatarsB = {}, { ignoreUpgrades = true } = {}) {
+  const allIds = new Set([...Object.keys(avatarsA || {}), ...Object.keys(avatarsB || {})])
+  let changes = 0
+  let keyTitleMap = null
+
+  for (const id of allIds) {
+    const avA = avatarsA?.[id] || null
+    const avB = avatarsB?.[id] || null
+
+    // 1. 武器比对
+    const wA = avA?.weapon || null
+    const wB = avB?.weapon || null
+    const wkA = rawWeaponFastKey(wA)
+    const wkB = rawWeaponFastKey(wB)
+    if (wkA !== wkB) {
+      const upgraded = ignoreUpgrades && wkA && wkB &&
+        wA.name === wB.name &&
+        (Number(wB.level) || 1) >= (Number(wA.level) || 1) &&
+        (Number(wB.affix) || 1) >= (Number(wA.affix) || 1)
+      if (!upgraded) {
+        changes++
+      }
+    }
+
+    // 2. 圣遗物比对（快路径字符串一致直接跳过；仅原始字段不同时才做规范化与容差/升级判定）
+    for (let slot = 1; slot <= 5; slot++) {
+      const rawA = avA?.artis?.[slot] || avA?.artis?.[String(slot)] || null
+      const rawB = avB?.artis?.[slot] || avB?.artis?.[String(slot)] || null
+      const akA = rawArtiFastKey(rawA)
+      const akB = rawArtiFastKey(rawB)
+      if (akA === akB) {
+        continue
+      }
+      if (!akA || !akB) {
+        changes++
+        continue
+      }
+      if (!keyTitleMap) {
+        keyTitleMap = Artifact.getArtisKeyTitle('gs')
+      }
+      const normA = normalizeArtifact(slot, rawA, keyTitleMap)
+      const normB = normalizeArtifact(slot, rawB, keyTitleMap)
+      if (!normA && !normB) {
+        continue
+      }
+      if (!normA || !normB) {
+        changes++
+        continue
+      }
+      if (isSameArtifact(normA, normB)) {
+        continue
+      }
+      if (ignoreUpgrades && isUpgradedArtifact(normA, normB)) {
+        continue
+      }
+      changes++
+    }
+  }
+
+  return changes
+}
+
 function summarizeSetText (artisMap) {
   const counts = {}
   for (let slot = 1; slot <= 5; slot++) {
