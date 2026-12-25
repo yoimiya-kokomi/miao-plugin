@@ -59,10 +59,18 @@
             <div class="value">
               {{attr[key]}}
             </div>
+            {{set attrDiff = snapshotNotice?.attrDiffMap?.[key]}}
+            {{if attrDiff}}
+            <div class="value2 is-diff">
+              <span class="base diff-base">{{attrDiff.baseText}}</span>
+              <span class="diff-val {{attrDiff.cls}}">{{attrDiff.diffText}}</span>
+            </div>
+            {{else}}
             <div class="value2">
               <span class="base {{attr[key+'Base'] === '0.0%' ? 'zero':''}}">{{attr[key+'Base']}}</span>
               <span class="plus">+{{attr[key+'Plus']}}</span>
             </div>
+            {{/if}}
 
           </li>
           {{/each}}
@@ -111,7 +119,19 @@
     </div>
   </div>
 
-  {{if changeProfile}}
+  {{if snapshotNotice}}
+  <div class="cont">
+    <div class="cont-footer dmg-desc snapshot-banner">
+      <div class="snapshot-banner-main">
+        <span><strong>{{snapshotNotice.title}}</strong>{{snapshotNotice.desc}}</span>
+        {{if snapshotNotice.baseDesc}}
+        <span class="snapshot-banner-sep">|</span>
+        <span>{{if snapshotNotice.baseTitle}}<strong>{{snapshotNotice.baseTitle}}</strong>{{/if}}{{snapshotNotice.baseDesc}}</span>
+        {{/if}}
+      </div>
+    </div>
+  </div>
+  {{else if changeProfile}}
   <div class="cont">
     <div class="cont-footer dmg-desc">
       <strong>该面板为非实际数据。当前替换命令：</strong> {{changeProfile}}
@@ -200,7 +220,7 @@
     <div class="cont arti-mark-cont">
       <div class="arti-stat">
         <div class="arti-stat-ret">
-          <div><span>圣遗物总分</span><strong>{{ad.mark}}</strong></div>
+          <div><span>圣遗物总分{{if ad.markDiff}}<em class="snap-diff {{ad.markDiff.cls}}">{{ad.markDiff.text}}</em>{{/if}}</span><strong>{{ad.mark}}</strong></div>
           <div><span>圣遗物评级</span><strong class="mark-{{ad.markClass}}">{{ad.markClass}}</strong></div>
         </div>
         <div class="arti-class-title">评分规则：{{ad.classTitle}}</div>
@@ -309,10 +329,10 @@
           <div class="title dmg-title">{{dmg.title}}</div>
           {{if !dmg.dmg || dmg.dmg === "NaN"}}
           <div class="value value-full">{{dmg.avg}}{{dmg.unit}}</div>
-          <div class="value value-none"></div>
+          <div class="value value-none{{if dmg.avgDiff}} has-diff{{/if}}">{{if dmg.avgDiff}}<span class="dmg-diff"><span class="dmg-diff-base">{{dmg.avgDiff.baseText}}{{dmg.unit}}</span><span class="dmg-diff-pct {{dmg.avgDiff.cls}}"><i class="diff-arrow">{{dmg.avgDiff.arrow}}</i>{{dmg.avgDiff.valText}}</span></span>{{/if}}</div>
           {{else}}
-          <div class="value">{{dmg.dmg}}{{dmg.unit}}</div>
-          <div class="value">{{dmg.avg}}{{dmg.unit}}</div>
+          <div class="value{{if dmg.dmgDiff}} has-diff{{/if}}">{{dmg.dmg}}{{dmg.unit}}{{if dmg.dmgDiff}}<span class="dmg-diff"><span class="dmg-diff-base">{{dmg.dmgDiff.baseText}}{{dmg.unit}}</span><span class="dmg-diff-pct {{dmg.dmgDiff.cls}}"><i class="diff-arrow">{{dmg.dmgDiff.arrow}}</i>{{dmg.dmgDiff.valText}}</span></span>{{/if}}</div>
+          <div class="value{{if dmg.avgDiff}} has-diff{{/if}}">{{dmg.avg}}{{dmg.unit}}{{if dmg.avgDiff}}<span class="dmg-diff"><span class="dmg-diff-base">{{dmg.avgDiff.baseText}}{{dmg.unit}}</span><span class="dmg-diff-pct {{dmg.avgDiff.cls}}"><i class="diff-arrow">{{dmg.avgDiff.arrow}}</i>{{dmg.avgDiff.valText}}</span></span>{{/if}}</div>
           {{/if}}
         </div>
         {{/each}}

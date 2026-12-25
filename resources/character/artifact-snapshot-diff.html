@@ -1,0 +1,371 @@
+{{extend defaultLayout}}
+
+{{block 'css'}}
+<link rel="stylesheet" type="text/css" href="{{_res_path}}/stat/common.css?v=1.0"/>
+<link rel="stylesheet" type="text/css" href="{{_res_path}}/character/artifact-snapshot-diff.css?v=1.1"/>
+{{/block}}
+
+{{block 'main'}}
+<div class="head-box">
+  <div class="head-top">
+    <div class="title">#快照对比</div>
+    <div class="uid">UID {{uid}}</div>
+  </div>
+  <div class="head-meta">
+    <span>基准快照：<strong>#{{snapshotIndex}} {{snapshotName}}</strong>（{{snapshotTimeText}}）</span>
+    <span>面板更新：{{currentPanelTimeText}}</span>
+    {{if filterText}}<span>筛选：<strong>{{filterText}}</strong></span>{{/if}}
+    {{if totalPages > 1}}<span>分页：<strong>第 {{pageIndex}}/{{totalPages}} 张</strong></span>{{/if}}
+  </div>
+</div>
+
+<div class="info_box snapshot-diff">
+  {{if !totalPages || totalPages <= 1 || showSummary}}
+  <div class="cont stat-cont">
+    <div class="stat-grid">
+      <div class="stat-cell">
+        <div class="stat-label">快照后已刷新</div>
+        <div class="stat-val"><span class="gold">{{summary.refreshedAfterSnap}}</span><small>/{{summary.totalSnapAvatars}}</small></div>
+      </div>
+      <div class="stat-cell">
+        <div class="stat-label">需还原角色</div>
+        <div class="stat-val gold">{{summary.changedCharCount}}<small>名</small></div>
+      </div>
+      <div class="stat-cell">
+        <div class="stat-label">待还原装备</div>
+        <div class="stat-val stat-equip">武器<span class="gold">{{summary.totalWeaponChanges}}</span> · 圣遗物<span class="gold">{{summary.totalArtiChanges}}</span></div>
+      </div>
+      <div class="stat-cell">
+        <div class="stat-label">去向定位</div>
+        <div class="stat-val stat-loc">
+          <span class="loc-char">{{summary.locCharCount}}人</span>
+          <span class="sep">/</span>
+          <span class="loc-bag">{{summary.locBagCount}}包</span>
+          {{if summary.locWarnCount > 0}}
+          <span class="sep">/</span>
+          <span class="loc-warn">{{summary.locWarnCount}}疑</span>
+          {{/if}}
+        </div>
+      </div>
+    </div>
+  </div>
+  {{/if}}
+
+  {{each chars char}}
+  <div class="cont char-cont">
+    <div class="cont-title char-title">
+      <div class="char-left">
+        <div class="item-icon char-icon star{{char.star}}">
+          <span class="img" style="background-image:url({{_res_path}}{{char.face}})"></span>
+        </div>
+        <div class="char-info">
+          <div class="char-name-row">
+            <strong class="char-name">{{char.name}}</strong>
+            <span class="char-lv">Lv.{{char.level}}</span>
+            <span class="cons cons-{{char.cons}}">{{char.cons}}命</span>
+            {{if char.isStale}}<span class="stale-tag">未刷新</span>{{/if}}
+          </div>
+          <div class="char-set-sub">{{char.setChangeText}}</div>
+        </div>
+      </div>
+      <div class="char-right">需还原 {{char.itemsCount}} 件</div>
+    </div>
+
+    <div class="cont-body char-body {{layoutMode}}-body">
+      {{if layoutMode === 'detail'}}
+        {{if char.weapon && !char.weaponAsCard}}
+        <!-- 武器独占一行（圣遗物为 0 或 3 件时） -->
+        <div class="equip-row weapon-row">
+          <div class="equip-top">
+            <div class="item-frame star-{{char.weapon.snapItem.star}}">
+              {{if char.weapon.snapItem.img}}<img src="{{_res_path}}{{char.weapon.snapItem.img}}" alt="{{char.weapon.snapItem.name}}"/>{{/if}}
+              <span class="cons cons-{{char.weapon.snapItem.affixClass}} weapon-affix">{{char.weapon.snapItem.affix}}</span>
+            </div>
+            <div class="equip-main">
+              <div class="equip-title">
+                {{char.weapon.snapItem.name}}<span class="lv-tag">Lv.{{char.weapon.snapItem.level}}</span>
+              </div>
+              <div class="equip-loc-line">
+                {{if char.weapon.location.type === 'char' || char.weapon.location.type === 'char_upgraded'}}
+                <span class="loc-label">当前位置：</span>被 <span class="loc-char">{{char.weapon.location.abbr}}</span> 装备{{if char.weapon.location.type === 'char_upgraded'}}<span class="loc-note">（已升级）</span>{{/if}}
+                {{else}}
+                <span class="loc-label">当前位于：</span><span class="loc-bag">背包</span>
+                {{/if}}
+              </div>
+            </div>
+            <div class="equip-right-visual">
+              {{if (char.weapon.location.type === 'char' || char.weapon.location.type === 'char_upgraded') && char.weapon.location.side}}
+              <img class="row-side-big" src="{{_res_path}}{{char.weapon.location.side}}" alt="{{char.weapon.location.name}}"/>
+              {{else}}
+              <span class="bag-icon-box" title="背包">
+                <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M13 10.5V8.8C13 6.7 15.2 5.2 18 5.2C20.8 5.2 23 6.7 23 8.8V10.5" stroke="#d3bc8e" stroke-width="2.4" stroke-linecap="round"/>
+                  <path d="M9.5 14.5C9.5 11.7 11.7 9.8 14.6 9.8H21.4C24.3 9.8 26.5 11.7 26.5 14.5V26.2C26.5 28.5 24.7 30.2 22.4 30.2H13.6C11.3 30.2 9.5 28.5 9.5 26.2V14.5Z" fill="#ece5d8"/>
+                  <path d="M6.8 19.2C6.8 17.5 7.9 16.4 9.5 16.4V26.8C7.9 26.8 6.8 25.6 6.8 24V19.2Z" fill="#cfc4b0"/>
+                  <path d="M29.2 19.2C29.2 17.5 28.1 16.4 26.5 16.4V26.8C28.1 26.8 29.2 25.6 29.2 24V19.2Z" fill="#cfc4b0"/>
+                  <path d="M9.2 14.6C9.2 11.7 11.5 9.6 14.6 9.6H21.4C24.5 9.6 26.8 11.7 26.8 14.6V17.4C26.8 18.7 25.9 19.7 24.6 20.1L19.4 21.6C18.5 21.9 17.5 21.9 16.6 21.6L11.4 20.1C10.1 19.7 9.2 18.7 9.2 17.4V14.6Z" fill="#dfd5c1" stroke="#b99f6d" stroke-width="1.2"/>
+                  <rect x="13.2" y="10.2" width="2.1" height="10.6" rx="1" fill="#b99f6d"/>
+                  <rect x="20.7" y="10.2" width="2.1" height="10.6" rx="1" fill="#b99f6d"/>
+                  <rect x="15.7" y="19.6" width="4.6" height="4.4" rx="1.2" fill="#d3bc8e" stroke="#6e5b3b" stroke-width="1.1"/>
+                  <rect x="17.1" y="21.1" width="1.8" height="1.4" rx="0.5" fill="#5c4b30"/>
+                  <path d="M11.8 24.8H24.2" stroke="#c8bc9f" stroke-width="1.2" stroke-linecap="round"/>
+                </svg>
+              </span>
+              {{/if}}
+            </div>
+          </div>
+          <div class="equip-foot">
+            {{if char.weapon.curItem && char.weapon.curItem.img}}
+            <span class="mini-cur-icon star-{{char.weapon.curItem.star}}"><img src="{{_res_path}}{{char.weapon.curItem.img}}" alt="{{char.weapon.curItem.name}}"/></span>
+            {{/if}}
+            <span class="equip-foot-text">当前装备：{{if char.weapon.curItem}}{{char.weapon.curItem.name}} Lv.{{char.weapon.curItem.level}} 精{{char.weapon.curItem.affix}}{{if char.weapon.curOwner.type === 'char'}}（来自 <strong class="owner-hl">{{char.weapon.curOwner.name}}</strong>）{{else}}（来自 <span class="loc-bag">背包</span>）{{/if}}{{else}}未装备{{/if}}</span>
+          </div>
+        </div>
+        {{/if}}
+
+        {{if char.artis.length > 0 || char.weaponAsCard}}
+        <div class="arti-grid-3">
+          {{if char.weapon && char.weaponAsCard}}
+          <!-- 武器卡片版：含基础攻击/副属性/右侧大侧脸或背包图/独立当前装备分区，与圣遗物卡视觉密度一致 -->
+          <div class="arti-card weapon-card">
+            <div class="arti-head weapon-card-head">
+              <div class="arti-head-info">
+                <div class="weapon-card-name">{{char.weapon.snapItem.name}}</div>
+                <div class="weapon-card-lv">Lv.{{char.weapon.snapItem.level}} · {{char.weapon.snapItem.typeName}}</div>
+              </div>
+              <div class="item-frame card-w-frame star-{{char.weapon.snapItem.star}}">
+                {{if char.weapon.snapItem.img}}<img src="{{_res_path}}{{char.weapon.snapItem.img}}" alt="{{char.weapon.snapItem.name}}"/>{{/if}}
+                <span class="cons cons-{{char.weapon.snapItem.affixClass}} weapon-affix">{{char.weapon.snapItem.affix}}</span>
+              </div>
+            </div>
+            <ul class="arti-attrs weapon-attrs">
+              {{if char.weapon.snapItem.atkBase}}
+              <li class="is-main">
+                <span class="attr-title">基础攻击力</span>
+                <span class="attr-val">{{char.weapon.snapItem.atkBase}}</span>
+              </li>
+              {{/if}}
+              {{if char.weapon.snapItem.bonusTitle}}
+              <li class="great">
+                <span class="attr-title">{{char.weapon.snapItem.bonusTitle}}</span>
+                <span class="attr-val">+{{char.weapon.snapItem.bonusVal}}</span>
+              </li>
+              {{/if}}
+            </ul>
+            <div class="weapon-card-loc-bar">
+              <div class="weapon-loc-text">
+                {{if char.weapon.location.type === 'char' || char.weapon.location.type === 'char_upgraded'}}
+                <div class="w-loc-k">当前位置</div>
+                <div class="w-loc-v">被 <span class="loc-char">{{char.weapon.location.abbr}}</span> 装备{{if char.weapon.location.type === 'char_upgraded'}}<span class="loc-note">(升级)</span>{{/if}}</div>
+                {{else}}
+                <div class="w-loc-k">当前位于</div>
+                <div class="w-loc-v"><span class="loc-bag">背包</span></div>
+                {{/if}}
+              </div>
+              <div class="weapon-loc-visual">
+                {{if (char.weapon.location.type === 'char' || char.weapon.location.type === 'char_upgraded') && char.weapon.location.side}}
+                <img class="card-side-big" src="{{_res_path}}{{char.weapon.location.side}}" alt="{{char.weapon.location.name}}"/>
+                {{else}}
+                <span class="bag-icon-box small" title="背包">
+                  <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M13 10.5V8.8C13 6.7 15.2 5.2 18 5.2C20.8 5.2 23 6.7 23 8.8V10.5" stroke="#d3bc8e" stroke-width="2.4" stroke-linecap="round"/>
+                    <path d="M9.5 14.5C9.5 11.7 11.7 9.8 14.6 9.8H21.4C24.3 9.8 26.5 11.7 26.5 14.5V26.2C26.5 28.5 24.7 30.2 22.4 30.2H13.6C11.3 30.2 9.5 28.5 9.5 26.2V14.5Z" fill="#ece5d8"/>
+                    <path d="M6.8 19.2C6.8 17.5 7.9 16.4 9.5 16.4V26.8C7.9 26.8 6.8 25.6 6.8 24V19.2Z" fill="#cfc4b0"/>
+                    <path d="M29.2 19.2C29.2 17.5 28.1 16.4 26.5 16.4V26.8C28.1 26.8 29.2 25.6 29.2 24V19.2Z" fill="#cfc4b0"/>
+                    <path d="M9.2 14.6C9.2 11.7 11.5 9.6 14.6 9.6H21.4C24.5 9.6 26.8 11.7 26.8 14.6V17.4C26.8 18.7 25.9 19.7 24.6 20.1L19.4 21.6C18.5 21.9 17.5 21.9 16.6 21.6L11.4 20.1C10.1 19.7 9.2 18.7 9.2 17.4V14.6Z" fill="#dfd5c1" stroke="#b99f6d" stroke-width="1.2"/>
+                    <rect x="13.2" y="10.2" width="2.1" height="10.6" rx="1" fill="#b99f6d"/>
+                    <rect x="20.7" y="10.2" width="2.1" height="10.6" rx="1" fill="#b99f6d"/>
+                    <rect x="15.7" y="19.6" width="4.6" height="4.4" rx="1.2" fill="#d3bc8e" stroke="#6e5b3b" stroke-width="1.1"/>
+                    <rect x="17.1" y="21.1" width="1.8" height="1.4" rx="0.5" fill="#5c4b30"/>
+                    <path d="M11.8 24.8H24.2" stroke="#c8bc9f" stroke-width="1.2" stroke-linecap="round"/>
+                  </svg>
+                </span>
+                {{/if}}
+              </div>
+            </div>
+            <div class="arti-foot-section">
+              <div class="foot-label">当前装备：</div>
+              <div class="foot-val">
+                {{if char.weapon.curItem && char.weapon.curItem.img}}
+                <span class="mini-cur-icon foot-cur-icon star-{{char.weapon.curItem.star}}"><img src="{{_res_path}}{{char.weapon.curItem.img}}" alt="{{char.weapon.curItem.name}}"/></span>
+                {{/if}}
+                <span>{{if char.weapon.curItem}}{{char.weapon.curItem.abbr}} Lv.{{char.weapon.curItem.level}} 精{{char.weapon.curItem.affix}} {{if char.weapon.curOwner.type === 'char'}}<span class="nowrap">来自 <strong class="owner-hl">{{char.weapon.curOwner.abbr}}</strong></span>{{else}}<span class="nowrap">来自 <span class="loc-bag">背包</span></span>{{/if}}{{else}}未装备{{/if}}</span>
+              </div>
+            </div>
+          </div>
+          {{/if}}
+
+          {{each char.artis item}}
+          <!-- 仿照 #圣遗物列表 的 3 列卡片 + 独立当前装备分区 -->
+          <div class="arti-card">
+            <div class="arti-head">
+              <div class="arti-head-info">
+                <div class="arti-name">{{item.snapItem.name}}</div>
+                {{if item.snapItem.mark}}
+                <div class="arti-mark mark-{{item.snapItem.markClass}}">{{item.snapItem.mark}}分 - {{item.snapItem.markClass}}</div>
+                {{/if}}
+                <div class="arti-loc">
+                  {{if item.location.type === 'char' || item.location.type === 'char_upgraded'}}
+                  被 <span class="loc-char">{{item.location.abbr}}</span> 装备{{if item.location.type === 'char_upgraded'}}<span class="loc-note">(+{{item.location.curLevel}})</span>{{/if}}
+                  {{else if item.location.type === 'bag_or_upgraded'}}
+                  <span class="loc-warn">在背包 或 已强化</span>
+                  {{else}}
+                  位于：<span class="loc-bag">背包</span>
+                  {{/if}}
+                </div>
+              </div>
+              <div class="arti-icon-wrap detail-icon-right {{if (item.location.type === 'char' || item.location.type === 'char_upgraded') && item.location.side}}has-side{{/if}}">
+                {{if item.snapItem.img}}<div class="arti-img" style="background-image:url({{_res_path}}{{item.snapItem.img}})"></div>{{/if}}
+                <span class="arti-lv">+{{item.snapItem.level}}</span>
+                {{if (item.location.type === 'char' || item.location.type === 'char_upgraded') && item.location.side}}
+                <img class="arti-side-overlay" src="{{_res_path}}{{item.location.side}}" alt="{{item.location.name}}"/>
+                {{/if}}
+              </div>
+            </div>
+            <ul class="arti-attrs">
+              <li class="is-main">
+                <span class="attr-title">{{item.snapItem.main.title}}</span>
+                <span class="attr-val">+{{item.snapItem.main.valText}}</span>
+              </li>
+              {{each item.snapItem.attrs attr}}
+              <li class="{{attr.weightClass || 'useful'}}">
+                <span class="attr-title">{{attr.title}}</span>
+                <i class="up-num up-{{attr.upNum > 6 ? 6 : attr.upNum}}"></i>
+                <span class="attr-val">+{{attr.valText}}</span>
+              </li>
+              {{/each}}
+            </ul>
+            <div class="arti-foot-section">
+              <div class="foot-label">当前装备：</div>
+              <div class="foot-val">
+                {{if item.curItem && item.curItem.img}}
+                <span class="mini-cur-arti foot-cur-arti"><img src="{{_res_path}}{{item.curItem.img}}" alt="{{item.curItem.name}}"/></span>
+                {{/if}}
+                <span>{{if item.curItem}}{{item.curItem.shortDesc}} {{if item.curOwner.type === 'char'}}<span class="nowrap">来自 <strong class="owner-hl">{{item.curOwner.abbr}}</strong></span>{{else}}<span class="nowrap">来自 <span class="loc-bag">背包</span></span>{{/if}}{{else if item.curOwner.isGhostEmpty}}空槽位（已修正）{{else}}空槽位{{/if}}</span>
+              </div>
+            </div>
+          </div>
+          {{/each}}
+        </div>
+        {{/if}}
+      {{else}}
+        <!-- 紧凑模式：武器独占一行 + 极简 3 列圣遗物（仅图标、等级、位置、副词条） -->
+        {{if char.weapon}}
+        <div class="equip-row weapon-row">
+          <div class="equip-top">
+            <div class="item-frame star-{{char.weapon.snapItem.star}}">
+              {{if char.weapon.snapItem.img}}<img src="{{_res_path}}{{char.weapon.snapItem.img}}" alt="{{char.weapon.snapItem.name}}"/>{{/if}}
+              <span class="cons cons-{{char.weapon.snapItem.affixClass}} weapon-affix">{{char.weapon.snapItem.affix}}</span>
+            </div>
+            <div class="equip-main">
+              <div class="equip-title">
+                {{char.weapon.snapItem.name}}<span class="lv-tag">Lv.{{char.weapon.snapItem.level}}</span>
+              </div>
+              <div class="equip-loc-line">
+                {{if char.weapon.location.type === 'char' || char.weapon.location.type === 'char_upgraded'}}
+                <span class="loc-label">当前位置：</span>被 <span class="loc-char">{{char.weapon.location.abbr}}</span> 装备{{if char.weapon.location.type === 'char_upgraded'}}<span class="loc-note">（已升级）</span>{{/if}}
+                {{else}}
+                <span class="loc-label">当前位于：</span><span class="loc-bag">背包</span>
+                {{/if}}
+              </div>
+            </div>
+            <div class="equip-right-visual">
+              {{if (char.weapon.location.type === 'char' || char.weapon.location.type === 'char_upgraded') && char.weapon.location.side}}
+              <img class="row-side-big" src="{{_res_path}}{{char.weapon.location.side}}" alt="{{char.weapon.location.name}}"/>
+              {{else}}
+              <span class="bag-icon-box" title="背包">
+                <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M13 10.5V8.8C13 6.7 15.2 5.2 18 5.2C20.8 5.2 23 6.7 23 8.8V10.5" stroke="#d3bc8e" stroke-width="2.4" stroke-linecap="round"/>
+                  <path d="M9.5 14.5C9.5 11.7 11.7 9.8 14.6 9.8H21.4C24.3 9.8 26.5 11.7 26.5 14.5V26.2C26.5 28.5 24.7 30.2 22.4 30.2H13.6C11.3 30.2 9.5 28.5 9.5 26.2V14.5Z" fill="#ece5d8"/>
+                  <path d="M6.8 19.2C6.8 17.5 7.9 16.4 9.5 16.4V26.8C7.9 26.8 6.8 25.6 6.8 24V19.2Z" fill="#cfc4b0"/>
+                  <path d="M29.2 19.2C29.2 17.5 28.1 16.4 26.5 16.4V26.8C28.1 26.8 29.2 25.6 29.2 24V19.2Z" fill="#cfc4b0"/>
+                  <path d="M9.2 14.6C9.2 11.7 11.5 9.6 14.6 9.6H21.4C24.5 9.6 26.8 11.7 26.8 14.6V17.4C26.8 18.7 25.9 19.7 24.6 20.1L19.4 21.6C18.5 21.9 17.5 21.9 16.6 21.6L11.4 20.1C10.1 19.7 9.2 18.7 9.2 17.4V14.6Z" fill="#dfd5c1" stroke="#b99f6d" stroke-width="1.2"/>
+                  <rect x="13.2" y="10.2" width="2.1" height="10.6" rx="1" fill="#b99f6d"/>
+                  <rect x="20.7" y="10.2" width="2.1" height="10.6" rx="1" fill="#b99f6d"/>
+                  <rect x="15.7" y="19.6" width="4.6" height="4.4" rx="1.2" fill="#d3bc8e" stroke="#6e5b3b" stroke-width="1.1"/>
+                  <rect x="17.1" y="21.1" width="1.8" height="1.4" rx="0.5" fill="#5c4b30"/>
+                  <path d="M11.8 24.8H24.2" stroke="#c8bc9f" stroke-width="1.2" stroke-linecap="round"/>
+                </svg>
+              </span>
+              {{/if}}
+            </div>
+          </div>
+          <div class="equip-foot">
+            {{if char.weapon.curItem && char.weapon.curItem.img}}
+            <span class="mini-cur-icon star-{{char.weapon.curItem.star}}"><img src="{{_res_path}}{{char.weapon.curItem.img}}" alt="{{char.weapon.curItem.name}}"/></span>
+            {{/if}}
+            <span class="equip-foot-text">当前装备：{{if char.weapon.curItem}}{{char.weapon.curItem.name}} Lv.{{char.weapon.curItem.level}} 精{{char.weapon.curItem.affix}}{{if char.weapon.curOwner.type === 'char'}}（来自 <strong class="owner-hl">{{char.weapon.curOwner.name}}</strong>）{{else}}（来自 <span class="loc-bag">背包</span>）{{/if}}{{else}}未装备{{/if}}</span>
+          </div>
+        </div>
+        {{/if}}
+
+        {{if char.artis.length > 0}}
+        <div class="compact-grid-{{char.compactCols || 3}}">
+          {{each char.artis item}}
+          <div class="compact-arti-card">
+            <div class="compact-arti-top">
+              <div class="compact-arti-head">
+                <div class="compact-arti-main">{{item.snapItem.main.shortTitle}}{{item.snapItem.slotShort}}</div>
+                <div class="compact-arti-loc">
+                  {{if item.location.type === 'char' || item.location.type === 'char_upgraded'}}
+                  被 <span class="loc-char">{{item.location.abbr}}</span> 装备
+                  {{else if item.location.type === 'bag_or_upgraded'}}
+                  <span class="loc-warn">在背包 或 已强化</span>
+                  {{else}}
+                  位于：<span class="loc-bag">背包</span>
+                  {{/if}}
+                </div>
+              </div>
+              <div class="arti-icon-wrap compact-icon-right {{if (item.location.type === 'char' || item.location.type === 'char_upgraded') && item.location.side}}has-side{{/if}}">
+                {{if item.snapItem.img}}<div class="arti-img" style="background-image:url({{_res_path}}{{item.snapItem.img}})"></div>{{/if}}
+                <span class="arti-lv">+{{item.snapItem.level}}</span>
+                {{if (item.location.type === 'char' || item.location.type === 'char_upgraded') && item.location.side}}
+                <img class="arti-side-overlay small" src="{{_res_path}}{{item.location.side}}" alt="{{item.location.name}}"/>
+                {{/if}}
+              </div>
+            </div>
+            <div class="compact-arti-attrs">
+              {{if char.compactCols === 5}}
+                {{each item.snapItem.attrs attr}}
+                <div class="compact-attrs-line"><span class="attr-k">{{attr.shortTitle}}</span><span class="attr-v">{{attr.valText}}</span></div>
+                {{/each}}
+              {{else if char.compactCols === 4}}
+                {{each item.snapItem.compact4Lines line}}
+                <div class="compact-attrs-line">{{line}}</div>
+                {{/each}}
+              {{else}}
+                {{each item.snapItem.compactAttrsLines line}}
+                <div class="compact-attrs-line">{{line}}</div>
+                {{/each}}
+              {{/if}}
+            </div>
+          </div>
+          {{/each}}
+        </div>
+        {{/if}}
+      {{/if}}
+    </div>
+  </div>
+  {{/each}}
+
+  {{if !totalPages || totalPages <= 1 || showNotice}}
+  <div class="cont notice-cont">
+    <ul class="cont-msg">
+      {{if detailBlockedByLimit}}
+      <li>本次变动装备较多（共 <strong>{{summary.changedCharCount}}</strong> 名角色、<strong>{{summary.totalChanges}}</strong> 件装备），为避免详细版长图过高导致渲染失败，已自动使用 <strong>紧凑模式</strong>；如需查看详细卡片请加角色名筛选（如 <strong>#快照对比 详细 芙宁娜</strong>）。</li>
+      {{else if layoutMode === 'detail'}}
+      <li>当前为 <strong>详细模式</strong>；发送 <strong>#快照对比 紧凑</strong> 可切换紧凑排版。</li>
+      {{else}}
+      <li>当前为 <strong>紧凑模式</strong>（变动较多时自动切换以控制长图体积）；发送 <strong>#快照对比 详细</strong> 可查看卡片版。</li>
+      {{/if}}
+      {{if summary.staleCount > 0}}
+      <li>有 <strong>{{summary.staleCount}}</strong> 名角色在快照后尚未刷新面板；如需全量准确追踪，建议先执行 <strong>#米游社更新面板</strong> 再对比。</li>
+      {{/if}}
+      {{if emptyFilledHints.length > 0}}
+      <li>原空槽位现穿背包散件（按需手动卸下）：<strong>{{emptyFilledHints.join('、')}}</strong>。</li>
+      {{/if}}
+    </ul>
+  </div>
+  {{/if}}
+</div>
+{{/block}}

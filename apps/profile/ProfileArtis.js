@@ -43,7 +43,8 @@ export async function profileArtis (e) {
     attrMap,
     charCfg,
     game,
-    changeProfile: e._profileMsg
+    changeProfile: e._profileMsg,
+    snapshotNotice: e._snapshotNotice
   }, { e, scale: 1.6 / 1.1, retType: 'base64' }), new Button(e).profile(char, uid)])
 }
 

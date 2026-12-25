@@ -1,0 +1,93 @@
+{{extend defaultLayout}}
+
+{{block 'css'}}
+<link rel="stylesheet" type="text/css" href="{{_res_path}}/stat/common.css?v=1.0"/>
+<link rel="stylesheet" type="text/css" href="{{_res_path}}/character/artifact-snapshot-list.css?v=1.0"/>
+{{/block}}
+
+{{block 'main'}}
+<div class="head-box">
+  <div class="head-top">
+    <div class="title">#快照列表</div>
+    <div class="uid">UID {{uid}}</div>
+  </div>
+  <div class="head-meta">
+    <span>手动：<strong>{{manualCount}} / {{maxManual}}</strong></span>
+    <span>自动：<strong>{{autoCount}} / {{maxAuto}}</strong></span>
+    <span>本地面板最近更新：<strong>{{currentPanelTimeText}}</strong></span>
+  </div>
+</div>
+
+<div class="info_box snapshot-list">
+  <div class="cont">
+    <div class="cont-title">已保存快照<span>{{if hasJustSaved}}<i class="new-dot"></i>{{saveStatusText}}{{else}}按保存时间倒序编号，#1 为最新默认快照{{/if}}</span></div>
+    <div class="list-table{{isCompactList ? ' is-compact' : ''}}">
+      <div class="tr th-row">
+        <div class="th col-idx">编号</div>
+        <div class="th col-name">快照名称</div>
+        <div class="th col-time">保存时间</div>
+        <div class="th col-time">面板更新</div>
+        <div class="th col-cnt">角色</div>
+      </div>
+      {{each snapshots snap}}
+      <div class="tr{{snap.isLatest ? ' is-latest' : ''}}{{snap.isJustSaved ? ' is-just-saved' : ''}}">
+        <div class="td col-idx">#{{snap.index}}</div>
+        <div class="td col-name">
+          {{if snap.isJustSaved}}<i class="new-dot"></i>{{/if}}<span class="snap-name">{{snap.name}}</span>
+          {{if snap.autoNamed}}<span class="auto-tag">自动</span>{{/if}}
+        </div>
+        <div class="td col-time">{{snap.createdAtText}}</div>
+        <div class="td col-time">{{snap.panelUpdatedAtText}}</div>
+        <div class="td col-cnt">{{snap.avatarCount}}</div>
+      </div>
+      {{/each}}
+    </div>
+  </div>
+
+  <div class="cont">
+    <div class="cont-title">常用指令<span>兼容 #保存装备快照；#装备快照 / #配装快照 可直接查看列表</span></div>
+    <div class="cmd-table">
+      <div class="tr">
+        <div class="td">
+          <strong class="cmd-code">#保存快照 [名称]</strong>
+          <span class="cmd-desc">保存当前面板为新快照（不填按时间命名）</span>
+        </div>
+        <div class="td">
+          <strong class="cmd-code">#快照对比 [编号/名称]</strong>
+          <span class="cmd-desc">生成还原清单（不填默认对比 #1，可附角色名）</span>
+        </div>
+      </div>
+      <div class="tr">
+        <div class="td">
+          <strong class="cmd-code">#快照面板 [快照...] 角色</strong>
+          <span class="cmd-desc">查看快照中的角色面板，对比属性与伤害涨跌</span>
+        </div>
+        <div class="td">
+          <strong class="cmd-code">#快照伤害 / #快照圣遗物</strong>
+          <span class="cmd-desc">#钟离伤害 / 雷神圣遗物 的快照版本</span>
+        </div>
+      </div>
+      <div class="tr">
+        <div class="td">
+          <strong class="cmd-code">#删除快照 编号1 编号2</strong>
+          <span class="cmd-desc">支持按编号或名称一次删除多份快照</span>
+        </div>
+        <div class="td">
+          <strong class="cmd-code">#删除全部快照 确认</strong>
+          <span class="cmd-desc">清空当前 UID 下的全部快照记录</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="cont">
+    <ul class="cont-msg">
+      {{if stalePanelWarning}}
+      <li>提示：当前本地面板更新时间较早，如刚调整过装备建议先 <strong>#米游社更新面板</strong> 再重新保存。</li>
+      {{/if}}
+      <li>每个 UID 最多保存 <strong>{{maxManual}} 份手动 + {{maxAuto}} 份自动</strong>快照；执行 <strong>#米游社更新面板</strong> 且检测到配装变动时，会自动留存更新前状态到自动快照（满 {{maxAuto}} 份自动顶掉最早一份）。</li>
+      <li>调整配装前可提前保存快照，以便后续使用 <strong>#快照对比</strong> 来还原配装。</li>
+    </ul>
+  </div>
+</div>
+{{/block}}

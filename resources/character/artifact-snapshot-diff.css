@@ -1,0 +1,1102 @@
+body,
+.container {
+  width: 640px;
+}
+
+.container {
+  padding: 16px 12px 10px;
+}
+
+.head-box {
+  margin-top: 8px;
+  padding: 6px 12px 10px;
+}
+
+.head-box .head-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.head-box .title {
+  font-size: 34px;
+  line-height: 1.2;
+}
+
+.head-box .uid {
+  font-size: 18px;
+  color: #d3bc8e;
+  text-shadow: 0 0 2px #000, 1px 1px 3px rgba(0, 0, 0, 0.85);
+  white-space: nowrap;
+}
+
+.head-box .head-meta {
+  margin-top: 6px;
+  font-size: 13px;
+  color: #e4e8f0;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  line-height: 1.45;
+}
+
+.head-box .head-meta strong {
+  color: #d3bc8e;
+  font-weight: normal;
+}
+
+.snapshot-diff .cont {
+  margin: 0 4px 10px;
+}
+
+/* 汇总 4 格条 */
+.stat-grid {
+  display: table;
+  width: 100%;
+  table-layout: fixed;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.stat-cell {
+  display: table-cell;
+  padding: 9px 6px;
+  text-align: center;
+  vertical-align: middle;
+  box-shadow: 0 0 1px 0 rgba(255, 255, 255, 0.18) inset;
+}
+
+.stat-label {
+  font-size: 12px;
+  color: #bcc3d1;
+  line-height: 1.3;
+}
+
+.stat-val {
+  margin-top: 3px;
+  font-size: 16px;
+  color: #fff;
+  line-height: 1.25;
+}
+
+.stat-val small {
+  font-size: 12px;
+  color: #b0b8c7;
+  margin-left: 1px;
+}
+
+.stat-val.gold,
+.stat-val .gold {
+  color: #d3bc8e;
+}
+
+.stat-val.stat-equip,
+.stat-val.stat-loc {
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.stat-val .sep {
+  color: #7e889b;
+  margin: 0 1px;
+}
+
+/* 角色卡片头：采用 #面板列表 圆形星级头像样式 */
+.char-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+}
+
+.char-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.char-title .char-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 1px 1px 3px 0 #000;
+  background-size: cover;
+  background-position: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.char-title .char-icon .img {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  display: block;
+  background-size: auto 100%;
+  background-position: top center;
+  background-repeat: no-repeat;
+  border-radius: 50%;
+}
+
+.char-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.char-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.char-name {
+  font-size: 17px;
+  color: #fff;
+  font-weight: normal;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+}
+
+.char-title .char-lv {
+  font-size: 13px;
+  color: #d4dae6;
+  margin-left: 0;
+}
+
+.char-title .char-name-row .cons {
+  font-size: 12px;
+  line-height: 18px;
+  padding: 0 5px;
+  margin-left: 0;
+  color: #fff;
+}
+
+.char-title .stale-tag {
+  font-size: 11px;
+  line-height: 17px;
+  padding: 0 5px;
+  margin-left: 0;
+  border-radius: 3px;
+  background: rgba(255, 160, 80, 0.25);
+  color: #ffc088;
+  border: 1px solid rgba(255, 176, 102, 0.45);
+}
+
+.char-set-sub {
+  margin-top: 2px;
+  font-size: 12px;
+  color: #b7bfcf;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.char-right {
+  font-size: 13px;
+  color: #d3bc8e;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.char-body {
+  padding: 8px 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* 原生星级武器框 + #角色 精炼等级角标 */
+.item-frame {
+  width: 52px;
+  height: 52px;
+  border-radius: 5px;
+  position: relative;
+  overflow: hidden;
+  flex-shrink: 0;
+  background-size: cover;
+  background-position: center;
+  box-shadow: 0 0 2px 0 rgba(0, 0, 0, 0.6);
+}
+
+.item-frame.card-w-frame {
+  width: 48px;
+  height: 48px;
+}
+
+.item-frame.star-5,
+.mini-cur-icon.star-5 {
+  background-image: url("../common/item/bg5.png");
+}
+
+.item-frame.star-4,
+.mini-cur-icon.star-4 {
+  background-image: url("../common/item/bg4.png");
+}
+
+.item-frame.star-3,
+.mini-cur-icon.star-3 {
+  background-image: url("../common/item/bg3.png");
+}
+
+.item-frame.star-2,
+.mini-cur-icon.star-2 {
+  background-image: url("../common/item/bg2.png");
+}
+
+.item-frame.star-1,
+.mini-cur-icon.star-1 {
+  background-image: url("../common/item/bg1.png");
+}
+
+.item-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.item-frame .weapon-affix {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 1px 5px;
+  border-radius: 5px 0 0 0;
+  font-size: 13px;
+  line-height: 16px;
+  color: #fff;
+  text-shadow: 0 0 1px #000, 1px 1px 3px rgba(0, 0, 0, 0.8);
+}
+
+/* 迷你当前装备图标 */
+.mini-cur-icon {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  overflow: hidden;
+  flex-shrink: 0;
+  background-size: cover;
+  background-position: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.mini-cur-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.mini-cur-arti {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mini-cur-arti img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+/* 背包图标无外框 */
+.bag-icon-box {
+  width: 52px;
+  height: 52px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.bag-icon-box svg {
+  width: 48px;
+  height: 48px;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.65));
+}
+
+.bag-icon-box.small {
+  width: 40px;
+  height: 40px;
+}
+
+.bag-icon-box.small svg {
+  width: 38px;
+  height: 38px;
+}
+
+/* 右侧大侧脸照 */
+.row-side-big {
+  width: 68px;
+  height: 68px;
+  object-fit: contain;
+  display: block;
+  margin: -12px -4px -6px 0;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.72));
+}
+
+.card-side-big {
+  width: 46px;
+  height: 46px;
+  object-fit: contain;
+  display: block;
+  margin: -4px 0;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.7));
+}
+
+.loc-label {
+  color: #b8c1d1;
+}
+
+.loc-note {
+  color: #b8c1d1;
+  font-size: 11.5px;
+}
+
+.loc-char {
+  color: #ffe699;
+}
+
+.loc-bag {
+  color: #8fd3ff;
+}
+
+.loc-warn {
+  color: #ffb178;
+}
+
+.owner-hl {
+  color: #d3bc8e;
+  font-weight: normal;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+/* 评分评级配色 */
+.mark-ACE,
+.mark-MAX {
+  color: #e85656;
+  font-weight: bold;
+}
+
+.mark-SSS,
+.mark-SS {
+  color: #ffe699;
+  font-weight: bold;
+}
+
+.mark-S,
+.mark-A {
+  color: #d699ff;
+  font-weight: bold;
+}
+
+.mark-B,
+.mark-C,
+.mark-D {
+  color: #cfd6e4;
+}
+
+/* 武器独占一行（稍浅 card-bg.png 质感 + 右侧大侧脸/背包图 + 底部左对齐含小图标） */
+.equip-row {
+  border-radius: 8px;
+  background: url("../common/cont/card-bg.png") top left repeat-x rgba(255, 255, 255, 0.04);
+  background-size: auto 100%;
+  box-shadow: 0 0 1px 0 rgba(255, 255, 255, 0.35), 1px 2px 4px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.equip-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px 8px 10px;
+  background: rgba(0, 0, 0, 0.24);
+}
+
+.equip-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.equip-title {
+  font-size: 15.5px;
+  color: #fff;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lv-tag {
+  margin-left: 6px;
+  font-size: 13px;
+  color: #d3bc8e;
+}
+
+.equip-loc-line {
+  margin-top: 4px;
+  font-size: 13px;
+  color: #e6ebf5;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+
+.equip-right-visual {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.equip-foot {
+  margin-top: auto;
+  padding: 6px 10px;
+  font-size: 12.5px;
+  color: #cfd6e4;
+  background: rgba(0, 0, 0, 0.38);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  line-height: 1.4;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.equip-foot-text {
+  min-width: 0;
+  flex: 1;
+}
+
+/* 圣遗物图标 + 角色侧脸照叠加显示 */
+.arti-icon-wrap {
+  width: 52px;
+  height: 52px;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.arti-icon-wrap .arti-img {
+  width: 100%;
+  height: 100%;
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+}
+
+.arti-icon-wrap .arti-lv {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.7);
+  border-radius: 4px;
+  padding: 0 3px;
+  font-size: 10.5px;
+  line-height: 14px;
+  color: #fff;
+}
+
+.arti-side-overlay {
+  position: absolute;
+  right: -6px;
+  bottom: -4px;
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  z-index: 3;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
+}
+
+.arti-side-overlay.small {
+  right: -5px;
+  bottom: -3px;
+  width: 26px;
+  height: 26px;
+}
+
+/* 详细模式：3 列原生 #圣遗物列表 / #钟离面板 网格 */
+.arti-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.arti-card {
+  border-radius: 8px;
+  background: url("../common/cont/card-bg.png") top left repeat-x rgba(255, 255, 255, 0.04);
+  background-size: auto 100%;
+  box-shadow: 0 0 1px 0 #ccc, 2px 2px 4px 0 rgba(30, 30, 30, 0.75);
+  overflow: visible;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.arti-card.weapon-card {
+  overflow: hidden;
+}
+
+.arti-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 7px 6px;
+  background: rgba(0, 0, 0, 0.28);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.arti-card:not(.weapon-card) .arti-head {
+  position: relative;
+  display: block;
+  padding: 9px 58px 8px 9px;
+  min-height: 66px;
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.74) 0%, rgba(0, 0, 0, 0.56) 52%, rgba(25, 28, 38, 0.14) 100%);
+  border-radius: 8px 8px 0 0;
+  text-shadow: 0 0 2px rgba(0, 0, 0, 0.85), 1px 1px 2px rgba(0, 0, 0, 0.7);
+}
+
+.arti-card:not(.weapon-card) .arti-head-info {
+  position: relative;
+  z-index: 2;
+  text-align: left;
+}
+
+.arti-icon-wrap.detail-icon-right {
+  position: absolute;
+  right: 0;
+  top: -6px;
+  width: 68px;
+  height: 68px;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.arti-icon-wrap.detail-icon-right .arti-img {
+  -webkit-mask: linear-gradient(45deg, #0000 0, #0004 26%, #000 52%);
+}
+
+.arti-icon-wrap.detail-icon-right .arti-lv {
+  left: auto;
+  right: 6px;
+  bottom: 4px;
+  background: rgba(0, 0, 0, 0.8);
+  z-index: 2;
+}
+
+.arti-icon-wrap.detail-icon-right.has-side .arti-lv {
+  right: 31px;
+  bottom: 3px;
+}
+
+.arti-icon-wrap.detail-icon-right .arti-side-overlay {
+  right: -3px;
+  top: 22px;
+  bottom: auto;
+  width: 34px;
+  height: 34px;
+  z-index: 3;
+}
+
+.arti-head-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.arti-name {
+  font-size: 13px;
+  color: #fff;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.arti-mark {
+  font-size: 12px;
+  line-height: 1.35;
+  margin-top: 1px;
+  white-space: nowrap;
+}
+
+.arti-loc {
+  margin-top: 1px;
+  font-size: 11px;
+  color: #d8deea;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.arti-card.weapon-card .weapon-card-head {
+  justify-content: space-between;
+  padding: 8px 8px 7px 9px;
+  min-height: 66px;
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.7) 0%, rgba(0, 0, 0, 0.5) 55%, rgba(25, 28, 38, 0.22) 100%);
+  text-shadow: 0 0 2px rgba(0, 0, 0, 0.8), 1px 1px 2px rgba(0, 0, 0, 0.65);
+}
+
+.arti-card.weapon-card .weapon-card-head .arti-head-info {
+  text-align: left;
+}
+
+/* 武器卡片版（与圣遗物卡片同高同密度：头 + 2行属性表 + 定位图文区 + 独立当前装备分区） */
+.weapon-card-name {
+  font-size: 13.5px;
+  color: #fff;
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.weapon-card-lv {
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: #d3bc8e;
+  line-height: 1.3;
+}
+
+.weapon-card-loc-bar {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 9px;
+  background: rgba(0, 0, 0, 0.34);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.weapon-loc-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.w-loc-k {
+  font-size: 11px;
+  color: #a9b3c4;
+  line-height: 1.3;
+}
+
+.w-loc-v {
+  margin-top: 3px;
+  font-size: 12.5px;
+  color: #f0f4fa;
+  line-height: 1.35;
+}
+
+.weapon-loc-visual {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+
+/* 圣遗物 5 行属性表（复用 #圣遗物列表 / #钟离面板 原生样式） */
+.arti-attrs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+}
+
+.arti-attrs li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 7px;
+  height: 24px;
+  line-height: 24px;
+  font-size: 12.5px;
+  color: #fff;
+  position: relative;
+}
+
+.arti-attrs li:nth-child(odd) {
+  background: rgba(50, 50, 50, 0.4);
+}
+
+.arti-attrs li:nth-child(even) {
+  background: rgba(0, 0, 0, 0.42);
+}
+
+.arti-attrs li.is-main {
+  background: rgba(211, 188, 142, 0.16);
+  color: #fff;
+  font-weight: bold;
+  font-size: 13px;
+}
+
+.arti-attrs li .attr-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.arti-attrs li .attr-val {
+  white-space: nowrap;
+}
+
+.arti-attrs li.great .attr-title {
+  color: #ffe699;
+}
+
+.arti-attrs li.great i.up-num {
+  background-image: url("./imgs/up-num-icon2.png");
+}
+
+.arti-attrs li.nouse .attr-title,
+.arti-attrs li.nouse .attr-val {
+  color: #888;
+}
+
+.arti-attrs li.nouse i.up-num {
+  background-image: url("./imgs/up-num-icon0.png");
+}
+
+.arti-attrs li i.up-num {
+  display: inline-block;
+  width: 24px;
+  height: 8px;
+  background-image: url("./imgs/up-num-icon1.png");
+  background-repeat: no-repeat;
+  background-size: auto 500%;
+  background-position: 0 0;
+  flex-shrink: 0;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.arti-attrs li i.up-num.up-5 {
+  background-position: 0 -8px;
+}
+
+.arti-attrs li i.up-num.up-4 {
+  background-position: 0 -16px;
+}
+
+.arti-attrs li i.up-num.up-3 {
+  background-position: 0 -24px;
+}
+
+.arti-attrs li i.up-num.up-2 {
+  background-position: 0 -32px;
+}
+
+.arti-attrs li i.up-num.up-1 {
+  background: none;
+}
+
+/* 独立下分区：当前装备 */
+.arti-foot-section {
+  margin-top: auto;
+  padding: 6px 8px 7px;
+  background: rgba(0, 0, 0, 0.52);
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 0 0 8px 8px;
+}
+
+.arti-foot-section .foot-label {
+  font-size: 11px;
+  color: #9fa9bc;
+  line-height: 1.25;
+}
+
+.arti-foot-section .foot-val {
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: #e4e9f2;
+  line-height: 1.35;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  word-break: break-word;
+}
+
+.arti-foot-section .foot-cur-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 5px;
+  box-shadow: 0 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.arti-foot-section .foot-cur-arti {
+  width: 30px;
+  height: 30px;
+  margin: -2px 0;
+  -webkit-mask-image: radial-gradient(circle, #000 62%, rgba(0, 0, 0, 0.55) 84%, transparent 100%);
+  mask-image: radial-gradient(circle, #000 62%, rgba(0, 0, 0, 0.55) 84%, transparent 100%);
+}
+
+/* 紧凑模式：按圣遗物件数阶梯排布（1~3件3列 / 4件4列 / 5件5列），文字左对齐 + 图标右对齐 */
+.compact-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.compact-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.compact-grid-5 {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.compact-arti-card {
+  border-radius: 8px;
+  background: url("../common/cont/card-bg.png") top left repeat-x rgba(255, 255, 255, 0.04);
+  background-size: auto 100%;
+  box-shadow: 0 0 1px 0 rgba(255, 255, 255, 0.32), 1px 2px 4px rgba(0, 0, 0, 0.48);
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  position: relative;
+  overflow: visible;
+}
+
+.compact-arti-top {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.compact-arti-head {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  padding-right: 46px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85), 0 0 2px rgba(0, 0, 0, 0.75);
+}
+
+.arti-icon-wrap.compact-icon-right {
+  position: absolute;
+  right: -3px;
+  top: -4px;
+  width: 56px;
+  height: 56px;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.arti-icon-wrap.compact-icon-right .arti-img {
+  -webkit-mask: linear-gradient(45deg, #0000 0, #0004 22%, #000 50%);
+}
+
+.arti-icon-wrap.compact-icon-right .arti-lv {
+  left: auto;
+  right: 2px;
+  bottom: 2px;
+  background: rgba(0, 0, 0, 0.8);
+  z-index: 2;
+}
+
+.arti-icon-wrap.compact-icon-right.has-side .arti-lv {
+  right: 26px;
+  bottom: 1px;
+}
+
+.arti-icon-wrap.compact-icon-right .arti-side-overlay.small {
+  right: -3px;
+  top: 20px;
+  bottom: auto;
+  width: 28px;
+  height: 28px;
+  z-index: 3;
+}
+
+.compact-arti-main {
+  font-size: 13px;
+  color: #d3bc8e;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.compact-arti-loc {
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: #e6ebf5;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.compact-arti-attrs {
+  padding-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 11px;
+  color: #cfd6e4;
+  line-height: 1.42;
+}
+
+.compact-attrs-line {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 4 列适配（4 件圣遗物铺满一整行） */
+.compact-grid-4 .compact-arti-card {
+  padding: 5px 6px;
+  gap: 4px;
+}
+
+.compact-grid-4 .compact-arti-top {
+  min-height: 40px;
+}
+
+.compact-grid-4 .compact-arti-head {
+  padding-right: 30px;
+}
+
+.compact-grid-4 .arti-icon-wrap.compact-icon-right {
+  width: 50px;
+  height: 50px;
+  right: -2px;
+  top: -3px;
+}
+
+.compact-grid-4 .arti-icon-wrap.compact-icon-right .arti-lv {
+  font-size: 9.5px;
+  line-height: 12px;
+  padding: 0 2.5px;
+  right: 1px;
+  bottom: 2px;
+}
+
+.compact-grid-4 .arti-icon-wrap.compact-icon-right.has-side .arti-lv {
+  right: 23px;
+  bottom: 1px;
+}
+
+.compact-grid-4 .arti-icon-wrap.compact-icon-right .arti-side-overlay.small {
+  width: 24px;
+  height: 24px;
+  top: 18px;
+  right: -3px;
+}
+
+.compact-grid-4 .compact-arti-main {
+  font-size: 12px;
+}
+
+.compact-grid-4 .compact-arti-loc {
+  margin-top: 2px;
+  font-size: 10.5px;
+}
+
+.compact-grid-4 .compact-arti-attrs {
+  padding-top: 3px;
+  font-size: 10px;
+  line-height: 1.4;
+  letter-spacing: -0.2px;
+}
+
+/* 5 列适配（5 件套铺满一整行，图标右置放大 + 底部 4 行对齐词条） */
+.compact-grid-5 .compact-arti-card {
+  padding: 5px 6px 4px;
+  gap: 3px;
+}
+
+.compact-grid-5 .compact-arti-top {
+  min-height: 42px;
+  align-items: flex-end;
+}
+
+.compact-grid-5 .compact-arti-head {
+  padding-right: 0;
+  padding-top: 2px;
+}
+
+.compact-grid-5 .arti-icon-wrap.compact-icon-right {
+  width: 48px;
+  height: 48px;
+  right: -2px;
+  top: -1px;
+}
+
+.compact-grid-5 .arti-icon-wrap.compact-icon-right .arti-lv {
+  font-size: 9px;
+  line-height: 11.5px;
+  padding: 0 2px;
+  top: 0;
+  right: 1px;
+  bottom: auto;
+}
+
+.compact-grid-5 .arti-icon-wrap.compact-icon-right.has-side .arti-lv {
+  top: 0;
+  right: 1px;
+  bottom: auto;
+}
+
+.compact-grid-5 .arti-icon-wrap.compact-icon-right .arti-side-overlay.small {
+  width: 23px;
+  height: 23px;
+  top: 19px;
+  right: -3px;
+}
+
+.compact-grid-5 .compact-arti-main {
+  font-size: 12px;
+  padding-right: 36px;
+}
+
+.compact-grid-5 .compact-arti-loc {
+  margin-top: 4px;
+  font-size: 10px;
+}
+
+.compact-grid-5 .compact-arti-attrs {
+  padding-top: 3px;
+  font-size: 10.5px;
+  line-height: 1.36;
+}
+
+.compact-grid-5 .compact-attrs-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 2px;
+}
+
+.compact-grid-5 .attr-k {
+  color: #bfc8d8;
+}
+
+.compact-grid-5 .attr-v {
+  color: #eef2fa;
+}
+
+/* 底部说明 */
+.notice-cont ul.cont-msg {
+  padding: 8px 14px 8px 18px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: #d7dce6;
+}
