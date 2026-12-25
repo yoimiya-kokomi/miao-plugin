@@ -1,6 +1,7 @@
 import lodash from 'lodash'
 import { Format } from '#miao'
 import { Avatar, Character, Player } from '#miao.models'
+import { isGhostEmptyArtifact } from './ArtifactSnapshotDiff.js'
 import ProfileDetail from './ProfileDetail.js'
 import { profileArtis } from './ProfileArtis.js'
 
@@ -71,11 +72,20 @@ function buildAttrDiffMap (profile, compareProfile) {
     }
     const va = Number(a[keyA]) || 0
     const vb = Number(b[keyB]) || 0
-    const delta = va - vb
-    const threshold = meta.isPct ? 0.05 : (meta.key === 'hp' ? 1 : 0.05)
     const baseText = meta.isPct
       ? Format.pct(vb)
       : Format.comma(vb, meta.key === 'hp' ? 0 : 1)
+    // 物理加成与元素加成切换时不做跨类型相减
+    if (meta.key === 'dmg' && keyA !== keyB) {
+      map[meta.key] = {
+        baseText,
+        diffText: '—',
+        cls: 'same'
+      }
+      continue
+    }
+    const delta = va - vb
+    const threshold = meta.isPct ? 0.05 : (meta.key === 'hp' ? 1 : 0.05)
     if (Math.abs(delta) < threshold) {
       map[meta.key] = {
         baseText,
@@ -143,8 +153,8 @@ export async function attachSnapshotCompareData ({
     // 圣遗物总分差值
     try {
       const cmpArtisDetail = compareProfile.getArtisMark()
-      const curMark = Number(artisDetail?.mark)
-      const cmpMark = Number(cmpArtisDetail?.mark)
+      const curMark = Number(artisDetail?._mark ?? artisDetail?.mark)
+      const cmpMark = Number(cmpArtisDetail?._mark ?? cmpArtisDetail?.mark)
       if (Number.isFinite(curMark) && Number.isFinite(cmpMark)) {
         const diff = curMark - cmpMark
         if (Math.abs(diff) >= 0.05) {
@@ -181,13 +191,13 @@ export async function attachSnapshotCompareData ({
           }
           const isSingleVal = !ds.dmg || ds.dmg === 'NaN'
           if (!isSingleVal) {
-            const dDiff = buildPctDiff(ds.dmg, cmpRow.dmg)
+            const dDiff = buildPctDiff(ds._rawDmg ?? ds.dmg, cmpRow.dmg)
             if (dDiff) {
               ds.dmgDiff = dDiff
               hasAnyDiff = true
             }
           }
-          const aDiff = buildPctDiff(ds.avg, cmpRow.avg)
+          const aDiff = buildPctDiff(ds._rawAvg ?? ds.avg, cmpRow.avg)
           if (aDiff) {
             ds.avgDiff = aDiff
             hasAnyDiff = true
@@ -294,8 +304,18 @@ function buildAvatarFromRaw (uid, rawAv, snapMeta, player, char) {
     return null
   }
   const curAvatar = player?.getAvatar?.(rawAv.id) || player?.getAvatar?.(char.id)
+  // 过滤脱空残留的幽灵圣遗物
+  const cleanArtis = {}
+  if (rawAv.artis && typeof rawAv.artis === 'object') {
+    for (const [slot, slotData] of Object.entries(rawAv.artis)) {
+      if (slotData && !isGhostEmptyArtifact(slotData)) {
+        cleanArtis[slot] = slotData
+      }
+    }
+  }
   const avatarData = {
     ...rawAv,
+    artis: cleanArtis,
     promote: rawAv.promote ?? curAvatar?.promote ?? 0,
     fetter: rawAv.fetter ?? curAvatar?.fetter ?? 0,
     talent: rawAv.talent || curAvatar?.originalTalent || { a: 1, e: 1, q: 1 },

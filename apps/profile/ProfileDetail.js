@@ -292,6 +292,8 @@ let ProfileDetail = {
     if (dmgCalc && dmgCalc.ret) {
       lodash.forEach(dmgCalc.ret, (ds) => {
         if (ds.type !== 'text') {
+          ds._rawDmg = ds.dmg
+          ds._rawAvg = ds.avg
           ds.dmg = Format.comma(ds.dmg, 0)
           ds.avg = Format.comma(ds.avg, 0)
         }

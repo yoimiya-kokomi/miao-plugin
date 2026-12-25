@@ -856,9 +856,10 @@ export function diffSnapshot (snapshot, currentState, options = {}) {
           curLevel: fallbackHolder.artis[need.slot].level
         }
       } else {
-        // 未在其他角色身上找到：若快照原件未满级，提示“在背包/或已强化”
+        // 未在其他角色身上找到：按星级满级上限判断是否可能已强化
+        const maxLv = { 5: 20, 4: 16, 3: 12, 2: 4, 1: 4 }[need.snapItem.star] || 20
         need.location = {
-          type: need.snapItem.level < 20 ? 'bag_or_upgraded' : 'bag'
+          type: need.snapItem.level < maxLv ? 'bag_or_upgraded' : 'bag'
         }
       }
     }

@@ -58,6 +58,29 @@ function getSnapshotDataAbsFile (uid, id) {
   return path.join(getUidDir(uid), `${safeId}.json.gz`)
 }
 
+const UID_WRITE_LOCKS = new Map()
+
+/**
+ * 按 UID 维度串行执行写入操作，避免并发保存/删除时 index.json 发生读-改-写覆盖丢失
+ */
+async function withUidWriteLock (uid, fn) {
+  const key = String(uid)
+  const prev = UID_WRITE_LOCKS.get(key) || Promise.resolve()
+  let release
+  const next = new Promise(resolve => { release = resolve })
+  const tail = prev.then(() => next)
+  UID_WRITE_LOCKS.set(key, tail)
+  await prev
+  try {
+    return await fn()
+  } finally {
+    release()
+    if (UID_WRITE_LOCKS.get(key) === tail) {
+      UID_WRITE_LOCKS.delete(key)
+    }
+  }
+}
+
 function writeFileAtomic (file, data) {
   const tmpFile = `${file}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 6)}.tmp`
   try {
@@ -685,90 +708,94 @@ const ArtifactSnapshot = {
       }
     }
 
-    const store = readSnapshotStore(uid)
-    const perm = await ensureSnapshotPermission(e, uid, store, '保存')
-    if (!perm.allowed) {
-      return true
-    }
-    const snapshots = store.snapshots
-
-    // 未指定名称时按时间命名，同分钟碰撞自动附加秒数避免重名；仍归入手动快照池
-    if (unnamed && snapshots.some(s => s.name === snapName)) {
-      snapName = moment(new Date(now)).format('MM-DD HH:mm:ss')
-      let seq = 2
-      const baseName = snapName
-      while (snapshots.some(s => s.name === snapName)) {
-        snapName = `${baseName}(${seq++})`
+    return await withUidWriteLock(uid, async () => {
+      const initialStore = readSnapshotStore(uid)
+      const perm = await ensureSnapshotPermission(e, uid, initialStore, '保存')
+      if (!perm.allowed) {
+        return true
       }
-    }
+      // 权限校验（异步）完成后重新读取最新索引，确保后续读-改-写之间无 await 交错
+      const store = readSnapshotStore(uid)
+      const snapshots = store.snapshots
 
-    const finalExistingIdx = snapshots.findIndex(s => !isAutoSnapshot(s) && s.name === snapName)
-    const isOverwrite = !unnamed && finalExistingIdx !== -1
-    const { manualCount } = countSnapshotPools(snapshots)
+      // 未指定名称时按时间命名，同分钟碰撞自动附加秒数避免重名；仍归入手动快照池
+      if (unnamed && snapshots.some(s => s.name === snapName)) {
+        snapName = moment(new Date(now)).format('MM-DD HH:mm:ss')
+        let seq = 2
+        const baseName = snapName
+        while (snapshots.some(s => s.name === snapName)) {
+          snapName = `${baseName}(${seq++})`
+        }
+      }
 
-    if (!unnamed && !isOverwrite && snapshots.some(s => isAutoSnapshot(s) && s.name === snapName)) {
-      e.reply(`名称「${snapName}」与已有自动快照重名`)
-      return true
-    }
+      const finalExistingIdx = snapshots.findIndex(s => !isAutoSnapshot(s) && s.name === snapName)
+      const isOverwrite = !unnamed && finalExistingIdx !== -1
+      const { manualCount } = countSnapshotPools(snapshots)
 
-    // 手动快照（含未指定名称）满上限时拦截并返回快照列表，提示用户删除旧手动快照
-    if (!isOverwrite && manualCount >= MAX_MANUAL_SNAPSHOTS) {
-      const img = await renderSnapshotListImage(e, uid, snapshots, extracted.panelUpdatedAt)
-      const tip = `UID ${uid} 已保存 ${manualCount}/${MAX_MANUAL_SNAPSHOTS} 份手动快照。\n请先发送 #删除快照 1 3 5... 清理后再保存。`
+      if (!unnamed && !isOverwrite && snapshots.some(s => isAutoSnapshot(s) && s.name === snapName)) {
+        e.reply(`名称「${snapName}」与已有自动快照重名`)
+        return true
+      }
+
+      // 手动快照（含未指定名称）满上限时拦截并返回快照列表，提示用户删除旧手动快照
+      if (!isOverwrite && manualCount >= MAX_MANUAL_SNAPSHOTS) {
+        const img = await renderSnapshotListImage(e, uid, snapshots, extracted.panelUpdatedAt)
+        const tip = `UID ${uid} 已保存 ${manualCount}/${MAX_MANUAL_SNAPSHOTS} 份手动快照。\n请先发送 #删除快照 1 3 5... 清理后再保存。`
+        if (img) {
+          await e.reply([img, tip])
+        } else {
+          await e.reply(tip)
+        }
+        return true
+      }
+
+      const newId = `${now}-${Math.random().toString(36).slice(2, 6)}`
+      const newSnap = {
+        id: newId,
+        name: snapName,
+        isAuto: false,
+        autoNamed: false,
+        createdAt: now,
+        panelUpdatedAt: extracted.panelUpdatedAt,
+        avatarCount: extracted.avatarCount
+      }
+
+      writeSnapshotPayload(uid, newId, extracted.avatars)
+      if (isOverwrite) {
+        const oldSnap = snapshots.splice(finalExistingIdx, 1)[0]
+        if (oldSnap?.id && oldSnap.id !== newId) {
+          deleteSnapshotPayload(uid, oldSnap.id)
+        }
+      }
+      snapshots.unshift(newSnap)
+      const saved = writeSnapshotStore(uid, snapshots, store.ckProtected || perm.hasSelfCk)
+      const afterCounts = countSnapshotPools(saved)
+
+      const panelTimeText = formatTime(extracted.panelUpdatedAt)
+      const stalePanelWarning = Boolean(extracted.panelUpdatedAt && (now - extracted.panelUpdatedAt > 3600 * 1000))
+      const saveStatusText = `已${isOverwrite ? '覆盖更新' : '保存'}手动快照「#1 ${snapName}」`
+
+      const img = await renderSnapshotListImage(e, uid, saved, extracted.panelUpdatedAt, {
+        justSavedId: newId,
+        saveStatusText,
+        stalePanelWarning
+      })
       if (img) {
-        await e.reply([img, tip])
-      } else {
-        await e.reply(tip)
+        await e.reply(img)
+        return true
       }
+
+      const staleHint = stalePanelWarning
+        ? '\n提示：当前本地面板更新时间较早，如刚调整过装备建议先 #米游社更新面板 再重新保存'
+        : ''
+      e.reply([
+        `${saveStatusText}（手动 ${afterCounts.manualCount}/${MAX_MANUAL_SNAPSHOTS} · 自动 ${afterCounts.autoCount}/${MAX_AUTO_SNAPSHOTS}）`,
+        `UID：${uid} ｜ 记录角色：${extracted.avatarCount} 名`,
+        `当前面板最近更新：${panelTimeText}${staleHint}`,
+        '后续更新面板后发送 #快照对比 即可生成还原清单'
+      ].join('\n'))
       return true
-    }
-
-    const newId = `${now}-${Math.random().toString(36).slice(2, 6)}`
-    const newSnap = {
-      id: newId,
-      name: snapName,
-      isAuto: false,
-      autoNamed: false,
-      createdAt: now,
-      panelUpdatedAt: extracted.panelUpdatedAt,
-      avatarCount: extracted.avatarCount
-    }
-
-    writeSnapshotPayload(uid, newId, extracted.avatars)
-    if (isOverwrite) {
-      const oldSnap = snapshots.splice(finalExistingIdx, 1)[0]
-      if (oldSnap?.id && oldSnap.id !== newId) {
-        deleteSnapshotPayload(uid, oldSnap.id)
-      }
-    }
-    snapshots.unshift(newSnap)
-    const saved = writeSnapshotStore(uid, snapshots, store.ckProtected || perm.hasSelfCk)
-    const afterCounts = countSnapshotPools(saved)
-
-    const panelTimeText = formatTime(extracted.panelUpdatedAt)
-    const stalePanelWarning = Boolean(extracted.panelUpdatedAt && (now - extracted.panelUpdatedAt > 3600 * 1000))
-    const saveStatusText = `已${isOverwrite ? '覆盖更新' : '保存'}手动快照「#1 ${snapName}」`
-
-    const img = await renderSnapshotListImage(e, uid, saved, extracted.panelUpdatedAt, {
-      justSavedId: newId,
-      saveStatusText,
-      stalePanelWarning
     })
-    if (img) {
-      await e.reply(img)
-      return true
-    }
-
-    const staleHint = stalePanelWarning
-      ? '\n提示：当前本地面板更新时间较早，如刚调整过装备建议先 #米游社更新面板 再重新保存'
-      : ''
-    e.reply([
-      `${saveStatusText}（手动 ${afterCounts.manualCount}/${MAX_MANUAL_SNAPSHOTS} · 自动 ${afterCounts.autoCount}/${MAX_AUTO_SNAPSHOTS}）`,
-      `UID：${uid} ｜ 记录角色：${extracted.avatarCount} 名`,
-      `当前面板最近更新：${panelTimeText}${staleHint}`,
-      '后续更新面板后发送 #快照对比 即可生成还原清单'
-    ].join('\n'))
-    return true
   },
 
   async list (e) {
@@ -930,96 +957,99 @@ const ArtifactSnapshot = {
       return true
     }
 
-    const store = readSnapshotStore(uid)
-    const perm = await ensureSnapshotPermission(e, uid, store, '删除')
-    if (!perm.allowed) {
-      return true
-    }
-    const snapshots = store.snapshots
-    if (snapshots.length === 0) {
-      e.reply(`UID ${uid} 当前没有已保存的配装快照。`)
-      return true
-    }
-
-    const tokens = splitTokens(argText)
-
-    // 清空全部快照需要二次确认
-    if (isAllCmd || (tokens.length > 0 && tokens[0] === '全部')) {
-      const confirmed = tokens.includes('确认')
-      if (!confirmed) {
-        e.reply(`确认要清空 UID ${uid} 的全部 ${snapshots.length} 份配装快照吗？\n请发送 #删除全部快照 确认 以执行清空。`)
+    return await withUidWriteLock(uid, async () => {
+      const initialStore = readSnapshotStore(uid)
+      const perm = await ensureSnapshotPermission(e, uid, initialStore, '删除')
+      if (!perm.allowed) {
         return true
       }
-      clearAllSnapshotPayloads(uid)
-      writeSnapshotStore(uid, [], store.ckProtected || perm.hasSelfCk)
-      e.reply(`已清空 UID ${uid} 的全部 ${snapshots.length} 份配装快照。`)
-      return true
-    }
+      const store = readSnapshotStore(uid)
+      const snapshots = store.snapshots
+      if (snapshots.length === 0) {
+        e.reply(`UID ${uid} 当前没有已保存的配装快照。`)
+        return true
+      }
 
-    if (tokens.length === 0) {
-      e.reply('请指定要删除的快照编号或名称（支持空格分隔批量删除），例如：\n#删除快照 1 2 3\n发送 #快照列表 可查看全部编号。')
-      return true
-    }
+      const tokens = splitTokens(argText)
 
-    const removeIdxSet = new Set()
-    const notFound = []
+      // 清空全部快照需要二次确认
+      if (isAllCmd || (tokens.length > 0 && tokens[0] === '全部')) {
+        const confirmed = tokens.includes('确认')
+        if (!confirmed) {
+          e.reply(`确认要清空 UID ${uid} 的全部 ${snapshots.length} 份配装快照吗？\n请发送 #删除全部快照 确认 以执行清空。`)
+          return true
+        }
+        clearAllSnapshotPayloads(uid)
+        writeSnapshotStore(uid, [], store.ckProtected || perm.hasSelfCk)
+        e.reply(`已清空 UID ${uid} 的全部 ${snapshots.length} 份配装快照。`)
+        return true
+      }
 
-    // 先检查整段参数是否恰好是带空格的快照名（如 "12-23 19:10"）
-    const trimmed = String(argText || '').trim()
-    const exactFullIdx = snapshots.findIndex(s => s.name === trimmed)
-    if (exactFullIdx !== -1) {
-      removeIdxSet.add(exactFullIdx)
-    } else {
-      for (let i = 0; i < tokens.length; i++) {
-        const token = tokens[i]
-        if (i + 1 < tokens.length) {
-          const joined = `${token} ${tokens[i + 1]}`
-          const hitJoined = findSnapshotBySelector(snapshots, joined)
-          if (hitJoined) {
-            removeIdxSet.add(hitJoined.index - 1)
-            i++
-            continue
+      if (tokens.length === 0) {
+        e.reply('请指定要删除的快照编号或名称（支持空格分隔批量删除），例如：\n#删除快照 1 2 3\n发送 #快照列表 可查看全部编号。')
+        return true
+      }
+
+      const removeIdxSet = new Set()
+      const notFound = []
+
+      // 先检查整段参数是否恰好是带空格的快照名（如 "12-23 19:10"）
+      const trimmed = String(argText || '').trim()
+      const exactFullIdx = snapshots.findIndex(s => s.name === trimmed)
+      if (exactFullIdx !== -1) {
+        removeIdxSet.add(exactFullIdx)
+      } else {
+        for (let i = 0; i < tokens.length; i++) {
+          const token = tokens[i]
+          if (i + 1 < tokens.length) {
+            const joined = `${token} ${tokens[i + 1]}`
+            const hitJoined = findSnapshotBySelector(snapshots, joined)
+            if (hitJoined) {
+              removeIdxSet.add(hitJoined.index - 1)
+              i++
+              continue
+            }
+          }
+          const hit = findSnapshotBySelector(snapshots, token)
+          if (hit) {
+            removeIdxSet.add(hit.index - 1)
+          } else {
+            notFound.push(token)
           }
         }
-        const hit = findSnapshotBySelector(snapshots, token)
-        if (hit) {
-          removeIdxSet.add(hit.index - 1)
+      }
+
+      if (removeIdxSet.size === 0) {
+        e.reply(`未找到指定的快照：${notFound.join('、')}\n发送 #快照列表 可查看当前编号与名称。`)
+        return true
+      }
+
+      const removedLabels = []
+      const remaining = []
+      snapshots.forEach((snap, idx) => {
+        if (removeIdxSet.has(idx)) {
+          removedLabels.push(`#${idx + 1} ${snap.name}`)
+          if (snap?.id) {
+            deleteSnapshotPayload(uid, snap.id)
+          }
         } else {
-          notFound.push(token)
+          remaining.push(snap)
         }
-      }
-    }
+      })
 
-    if (removeIdxSet.size === 0) {
-      e.reply(`未找到指定的快照：${notFound.join('、')}\n发送 #快照列表 可查看当前编号与名称。`)
+      writeSnapshotStore(uid, remaining, store.ckProtected || perm.hasSelfCk)
+      const afterCounts = countSnapshotPools(remaining)
+
+      const lines = [
+        `已删除 ${removedLabels.length} 份快照：${removedLabels.join('、')}`,
+        `UID ${uid} 当前剩余：手动 ${afterCounts.manualCount}/${MAX_MANUAL_SNAPSHOTS} 份 · 自动 ${afterCounts.autoCount}/${MAX_AUTO_SNAPSHOTS} 份`
+      ]
+      if (notFound.length > 0) {
+        lines.push(`未匹配项（已忽略）：${notFound.join('、')}`)
+      }
+      e.reply(lines.join('\n'))
       return true
-    }
-
-    const removedLabels = []
-    const remaining = []
-    snapshots.forEach((snap, idx) => {
-      if (removeIdxSet.has(idx)) {
-        removedLabels.push(`#${idx + 1} ${snap.name}`)
-        if (snap?.id) {
-          deleteSnapshotPayload(uid, snap.id)
-        }
-      } else {
-        remaining.push(snap)
-      }
     })
-
-    writeSnapshotStore(uid, remaining, store.ckProtected || perm.hasSelfCk)
-    const afterCounts = countSnapshotPools(remaining)
-
-    const lines = [
-      `已删除 ${removedLabels.length} 份快照：${removedLabels.join('、')}`,
-      `UID ${uid} 当前剩余：手动 ${afterCounts.manualCount}/${MAX_MANUAL_SNAPSHOTS} 份 · 自动 ${afterCounts.autoCount}/${MAX_AUTO_SNAPSHOTS} 份`
-    ]
-    if (notFound.length > 0) {
-      lines.push(`未匹配项（已忽略）：${notFound.join('、')}`)
-    }
-    e.reply(lines.join('\n'))
-    return true
   },
 
   async panel (e) {
