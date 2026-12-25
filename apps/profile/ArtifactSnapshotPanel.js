@@ -511,7 +511,8 @@ export async function renderSnapshotPanel (e, helpers) {
     isSr: e.isSr,
     _profile: e._profile,
     _profileMsg: e._profileMsg,
-    _snapshotCompare: e._snapshotCompare
+    _snapshotCompare: e._snapshotCompare,
+    _snapshotNotice: e._snapshotNotice
   }
 
   try {
@@ -525,8 +526,13 @@ export async function renderSnapshotPanel (e, helpers) {
 
       if (mode === 'artis') {
         e._snapshotCompare = null
+        e._snapshotNotice = {
+          title: job.noticeTitle,
+          desc: job.noticeDesc
+        }
         await profileArtis(e)
       } else {
+        e._snapshotNotice = null
         e._snapshotCompare = {
           apply: async ({ profile, enemyLv, mode: renderMode, params, artisDetail, dmgCalc }) =>
             await attachSnapshotCompareData({

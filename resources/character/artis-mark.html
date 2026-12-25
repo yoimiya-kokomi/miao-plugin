@@ -104,7 +104,13 @@
       <% } %>
   </div>
 
-  {{if changeProfile}}
+  {{if snapshotNotice}}
+  <div class="cont">
+    <div class="cont-footer dmg-desc snapshot-banner">
+      <strong>{{snapshotNotice.title}}</strong>{{snapshotNotice.desc}}
+    </div>
+  </div>
+  {{else if changeProfile}}
   <div class="cont">
     <div class="cont-footer  dmg-desc">
       <strong>该面板为非实际数据。当前替换命令：</strong> {{changeProfile}}
