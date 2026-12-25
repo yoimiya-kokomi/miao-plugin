@@ -424,13 +424,20 @@ export function extractPlayerAvatars (player) {
         }
       : null
     const artis = profile.artis ? profile.artis.toJSON() : {}
+    const originalTalent = profile.originalTalent
+    const talent = (originalTalent && Object.keys(originalTalent).length > 0)
+      ? originalTalent
+      : null
     avatars[String(id)] = {
       id: Number(profile.id) || Number(id),
       name: profile.name || profile.char?.name || '',
       elem: profile.elem || profile.char?.elem || '',
       level: Number(profile.level) || 1,
+      promote: Number(profile.promote) || 0,
+      fetter: Number(profile.fetter) || 0,
       cons: Number(profile.cons) || 0,
       costume: profile.costume || 0,
+      ...(talent ? { talent } : {}),
       source: profile._source || '',
       time,
       weapon,
