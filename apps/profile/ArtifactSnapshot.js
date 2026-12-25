@@ -56,6 +56,21 @@ function getSnapshotDataAbsFile (uid, id) {
   return path.join(getUidDir(uid), `${safeId}.json.gz`)
 }
 
+function writeFileAtomic (file, data) {
+  const tmpFile = `${file}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 6)}.tmp`
+  try {
+    fs.writeFileSync(tmpFile, data)
+    fs.renameSync(tmpFile, file)
+  } catch (err) {
+    try {
+      if (fs.existsSync(tmpFile)) {
+        fs.unlinkSync(tmpFile)
+      }
+    } catch {}
+    throw err
+  }
+}
+
 function writeSnapshotPayload (uid, id, avatars) {
   const dir = getUidDir(uid)
   fs.mkdirSync(dir, { recursive: true })
@@ -64,7 +79,7 @@ function writeSnapshotPayload (uid, id, avatars) {
     return false
   }
   const gz = zlib.gzipSync(JSON.stringify({ id, avatars: avatars || {} }))
-  fs.writeFileSync(file, gz)
+  writeFileAtomic(file, gz)
   return true
 }
 
@@ -148,7 +163,7 @@ function writeSnapshotStore (uid, snapshots, ckProtected = false) {
   const sorted = snapshots
     .map(toMetaEntry)
     .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0))
-  fs.writeFileSync(getIndexAbsFile(uid), JSON.stringify({
+  writeFileAtomic(getIndexAbsFile(uid), JSON.stringify({
     version: 2,
     uid: String(uid),
     ckProtected: Boolean(ckProtected),
@@ -211,22 +226,30 @@ function isSelfCkUid (e, uid) {
 
 async function hasAnyBoundCkForUid (e, uid) {
   const MysUser = e.runtime?.MysUser
-  if (!MysUser || typeof MysUser.forEach !== 'function') {
+  if (!MysUser) {
     return null
   }
-  let found = false
   try {
-    await MysUser.forEach((mys) => {
-      if (mys?.ck && typeof mys.ownUid === 'function' && mys.ownUid(uid, 'gs')) {
-        found = true
-        return false
-      }
-    })
+    // 优先走 Yunzai 原生 O(1) 缓存按 UID 精确查询，避免全库 MysUser.forEach 扫描
+    if (typeof MysUser.getByQueryUid === 'function') {
+      const ckUser = await MysUser.getByQueryUid(uid, 'gs', true)
+      return Boolean(ckUser?.ck && typeof ckUser.ownUid === 'function' && ckUser.ownUid(uid, 'gs'))
+    }
+    if (typeof MysUser.forEach === 'function') {
+      let found = false
+      await MysUser.forEach((mys) => {
+        if (mys?.ck && typeof mys.ownUid === 'function' && mys.ownUid(uid, 'gs')) {
+          found = true
+          return false
+        }
+      })
+      return found
+    }
   } catch (err) {
     console.error('查询 UID 绑定 CK 状态失败:', err)
     return null
   }
-  return found
+  return null
 }
 
 async function ensureSnapshotPermission (e, uid, store, actionText = '操作') {
@@ -235,9 +258,14 @@ async function ensureSnapshotPermission (e, uid, store, actionText = '操作') {
     return { allowed: true, hasSelfCk }
   }
 
+  // 已持久化的 CK 保护标记不会因原号主 CK 过期清理而被绕过
+  if (store?.ckProtected) {
+    e.reply(`UID ${uid} 已绑定米游社 CK，仅绑定该 UID 对应 CK 的账号可${actionText}快照`)
+    return { allowed: false, hasSelfCk: false }
+  }
+
   const dbHasCk = await hasAnyBoundCkForUid(e, uid)
-  const isProtected = dbHasCk !== null ? dbHasCk : Boolean(store?.ckProtected)
-  if (isProtected) {
+  if (dbHasCk) {
     e.reply(`UID ${uid} 已绑定米游社 CK，仅绑定该 UID 对应 CK 的账号可${actionText}快照`)
     return { allowed: false, hasSelfCk: false }
   }
@@ -489,6 +517,9 @@ const ArtifactSnapshot = {
    */
   capturePreRefresh (player) {
     try {
+      if (!Common.cfg('avatarProfile')) {
+        return null
+      }
       if (!player || !player.isGs || !player.uid || !player.hasProfile) {
         return null
       }
@@ -620,7 +651,7 @@ const ArtifactSnapshot = {
   },
 
   async save (e) {
-    if (isSrMessage(e)) {
+    if (isSrMessage(e) || !Common.cfg('avatarProfile')) {
       return false
     }
     const rawMsg = (e.original_msg || e.msg || '').trim()
@@ -757,7 +788,7 @@ const ArtifactSnapshot = {
   },
 
   async list (e) {
-    if (isSrMessage(e)) {
+    if (isSrMessage(e) || !Common.cfg('avatarProfile')) {
       return false
     }
     const uid = await resolveSelfUid(e)
@@ -790,7 +821,7 @@ const ArtifactSnapshot = {
   },
 
   async diff (e) {
-    if (isSrMessage(e)) {
+    if (isSrMessage(e) || !Common.cfg('avatarProfile')) {
       return false
     }
     const rawMsg = (e.original_msg || e.msg || '').trim()
@@ -895,7 +926,7 @@ const ArtifactSnapshot = {
   },
 
   async remove (e) {
-    if (isSrMessage(e)) {
+    if (isSrMessage(e) || !Common.cfg('avatarProfile')) {
       return false
     }
     const rawMsg = (e.original_msg || e.msg || '').trim()
@@ -1005,6 +1036,9 @@ const ArtifactSnapshot = {
   },
 
   async panel (e) {
+    if (!Common.cfg('avatarProfile')) {
+      return false
+    }
     return await renderSnapshotPanel(e, {
       isSrMessage,
       resolveSelfUid,
