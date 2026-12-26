@@ -140,5 +140,5 @@ export const alias = {
   米提亚: 'Mitya',
   瓦列里: 'Valeriy,门先生',
   达妮卡: 'Danica,女仆长',
-  安娜丝塔夏: 'Anastasya,女皇,冰皇,蜜雪冰皇,冰神'
+  安娜丝塔夏: 'Anastasya,女皇,冰皇,蜜雪冰皇,冰神,安娜'
 }

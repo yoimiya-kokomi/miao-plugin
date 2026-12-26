@@ -5,7 +5,7 @@ export const details = [
     dmg: ({ talent }, dmg) => dmg(talent.e['护持之志星超导伤害'], 'stellar', 'stellarConduct')
   },
   {
-    title: 'E荡除之志星超导伤害',
+    title: 'Q后E荡除之志星超导伤害',
     params: { purge: true, cons_2_2: true, cons_6: true },
     dmg: ({ talent }, dmg) => dmg(talent.e['荡除之志星超导伤害'], 'stellar', 'stellarConduct')
   },
@@ -89,6 +89,7 @@ export const buffs = [
     cons: 2,
     check: ({ params }) => params.cons_2_1 === true,
     title: '达妮卡2命：消耗祝歌，提升造成的星超导反应伤害，提升值相当于达妮卡攻击力的80%',
+    sort: 9,
     data: {
       fyplus: ({ attr, calc }) => calc(attr.atk) * 80 / 100
     }
@@ -97,6 +98,7 @@ export const buffs = [
     cons: 2,
     check: ({ params }) => params.cons_2_2 === true,
     title: '达妮卡2命：女仆·清扫者形态下消耗祝歌，提升造成的星超导反应伤害，提升值相当于达妮卡攻击力的500%',
+    sort: 9,
     data: {
       fyplus: ({ attr, calc }) => calc(attr.atk) * 500 / 100
     }
@@ -112,6 +114,7 @@ export const buffs = [
     cons: 6,
     check: ({ params }) => params.cons_6 === true,
     title: '达妮卡6命：基于达妮卡的攻击力，使达妮卡的特殊元素战技荡除之志暴击率提高[cpct]%，暴击伤害提高[cdmg]%',
+    sort: 9,
     data: {
       cpct: ({ attr, calc }) => Math.min(calc(attr.atk) / 500 * 2.5, 10),
       cdmg: ({ attr, calc }) => Math.min(calc(attr.atk) / 500 * 25, 100),
