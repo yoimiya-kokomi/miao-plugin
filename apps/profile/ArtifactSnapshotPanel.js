@@ -1,7 +1,7 @@
 import lodash from 'lodash'
 import { Format } from '#miao'
 import { Avatar, Character, Player } from '#miao.models'
-import { isGhostEmptyArtifact } from './ArtifactSnapshotDiff.js'
+import { filterCleanArtis } from './ArtifactSnapshotDiff.js'
 import ProfileDetail from './ProfileDetail.js'
 import { profileArtis } from './ProfileArtis.js'
 
@@ -304,18 +304,9 @@ function buildAvatarFromRaw (uid, rawAv, snapMeta, player, char) {
     return null
   }
   const curAvatar = player?.getAvatar?.(rawAv.id) || player?.getAvatar?.(char.id)
-  // 过滤脱空残留的幽灵圣遗物
-  const cleanArtis = {}
-  if (rawAv.artis && typeof rawAv.artis === 'object') {
-    for (const [slot, slotData] of Object.entries(rawAv.artis)) {
-      if (slotData && !isGhostEmptyArtifact(slotData)) {
-        cleanArtis[slot] = slotData
-      }
-    }
-  }
   const avatarData = {
     ...rawAv,
-    artis: cleanArtis,
+    artis: filterCleanArtis(rawAv.artis),
     promote: rawAv.promote ?? curAvatar?.promote ?? 0,
     fetter: rawAv.fetter ?? curAvatar?.fetter ?? 0,
     talent: rawAv.talent || curAvatar?.originalTalent || { a: 1, e: 1, q: 1 },

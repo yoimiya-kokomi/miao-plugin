@@ -34,6 +34,21 @@ function isSrMessage (e) {
   return Boolean(e.isSr || rawMsg.startsWith('*') || /^#星铁/.test(rawMsg))
 }
 
+function checkSnapshotEnabled (e) {
+  if (!Common.cfg('avatarProfile')) {
+    return false
+  }
+  if (!Common.cfg('artifactSnapshot', true)) {
+    e.reply('装备快照功能已禁用...')
+    return 'disabled'
+  }
+  return true
+}
+
+function isAutoSnapshotEnabled () {
+  return Boolean(Common.cfg('avatarProfile') && Common.cfg('artifactSnapshot', true) && Common.cfg('autoSnapshot', true))
+}
+
 function getRootAbsDir () {
   return path.join(Data.getRoot('root'), SNAPSHOT_DIR)
 }
@@ -542,7 +557,7 @@ const ArtifactSnapshot = {
    */
   capturePreRefresh (player) {
     try {
-      if (!Common.cfg('avatarProfile')) {
+      if (!isAutoSnapshotEnabled()) {
         return null
       }
       if (!player || !player.isGs || !player.uid || !player.hasProfile) {
@@ -568,8 +583,11 @@ const ArtifactSnapshot = {
    * @param {object} preSnapshot
    * @returns {boolean}
    */
-  commitAutoSnapshot (player, preSnapshot) {
+  async commitAutoSnapshot (player, preSnapshot) {
     try {
+      if (!isAutoSnapshotEnabled()) {
+        return false
+      }
       if (!player || !player.isGs || !preSnapshot || preSnapshot.avatarCount === 0) {
         return false
       }
@@ -589,64 +607,66 @@ const ArtifactSnapshot = {
         return false
       }
 
-      const store = readSnapshotStore(uid)
-      const snapshots = store.snapshots
+      return await withUidWriteLock(uid, () => {
+        const store = readSnapshotStore(uid)
+        const snapshots = store.snapshots
 
-      // 仅与最新一条自动快照双向去重（不再因与手动快照相同而跳过自动保底留存）
-      const latestAutoMeta = snapshots.find(s => isAutoSnapshot(s))
-      if (latestAutoMeta) {
-        const latestAuto = loadFullSnapshot(uid, latestAutoMeta)
-        if (countEquipmentChanges(latestAuto.avatars, preSnapshot.avatars, { ignoreUpgrades: false }) === 0) {
-          return false
+        // 仅与最新一条自动快照双向去重（不再因与手动快照相同而跳过自动保底留存）
+        const latestAutoMeta = snapshots.find(s => isAutoSnapshot(s))
+        if (latestAutoMeta) {
+          const latestAuto = loadFullSnapshot(uid, latestAutoMeta)
+          if (countEquipmentChanges(latestAuto.avatars, preSnapshot.avatars, { ignoreUpgrades: false }) === 0) {
+            return false
+          }
         }
-      }
 
-      const now = preSnapshot.capturedAt || Date.now()
-      let snapName = formatAutoName(now)
-      if (snapshots.some(s => s.name === snapName)) {
-        snapName = moment(new Date(now)).format('MM-DD HH:mm:ss')
-        let seq = 2
-        const baseAutoName = snapName
-        while (snapshots.some(s => s.name === snapName)) {
-          snapName = `${baseAutoName}(${seq++})`
+        const now = preSnapshot.capturedAt || Date.now()
+        let snapName = formatAutoName(now)
+        if (snapshots.some(s => s.name === snapName)) {
+          snapName = moment(new Date(now)).format('MM-DD HH:mm:ss')
+          let seq = 2
+          const baseAutoName = snapName
+          while (snapshots.some(s => s.name === snapName)) {
+            snapName = `${baseAutoName}(${seq++})`
+          }
         }
-      }
 
-      const { autoCount } = countSnapshotPools(snapshots)
-      if (autoCount >= MAX_AUTO_SNAPSHOTS) {
-        let oldestAutoIdx = -1
-        let oldestTime = Infinity
-        snapshots.forEach((s, idx) => {
-          if (isAutoSnapshot(s)) {
-            const t = Number(s.createdAt) || 0
-            if (t < oldestTime) {
-              oldestTime = t
-              oldestAutoIdx = idx
+        const { autoCount } = countSnapshotPools(snapshots)
+        if (autoCount >= MAX_AUTO_SNAPSHOTS) {
+          let oldestAutoIdx = -1
+          let oldestTime = Infinity
+          snapshots.forEach((s, idx) => {
+            if (isAutoSnapshot(s)) {
+              const t = Number(s.createdAt) || 0
+              if (t < oldestTime) {
+                oldestTime = t
+                oldestAutoIdx = idx
+              }
+            }
+          })
+          if (oldestAutoIdx !== -1) {
+            const evicted = snapshots.splice(oldestAutoIdx, 1)[0]
+            if (evicted?.id) {
+              deleteSnapshotPayload(uid, evicted.id)
             }
           }
-        })
-        if (oldestAutoIdx !== -1) {
-          const evicted = snapshots.splice(oldestAutoIdx, 1)[0]
-          if (evicted?.id) {
-            deleteSnapshotPayload(uid, evicted.id)
-          }
         }
-      }
 
-      const newId = `${now}-${Math.random().toString(36).slice(2, 6)}`
-      writeSnapshotPayload(uid, newId, preSnapshot.avatars)
-      snapshots.unshift({
-        id: newId,
-        name: snapName,
-        isAuto: true,
-        autoNamed: true,
-        createdAt: now,
-        panelUpdatedAt: preSnapshot.panelUpdatedAt,
-        avatarCount: preSnapshot.avatarCount
+        const newId = `${now}-${Math.random().toString(36).slice(2, 6)}`
+        writeSnapshotPayload(uid, newId, preSnapshot.avatars)
+        snapshots.unshift({
+          id: newId,
+          name: snapName,
+          isAuto: true,
+          autoNamed: true,
+          createdAt: now,
+          panelUpdatedAt: preSnapshot.panelUpdatedAt,
+          avatarCount: preSnapshot.avatarCount
+        })
+        writeSnapshotStore(uid, snapshots, true)
+        global.Bot?.logger?.mark?.(`【配装快照】UID:${uid} 已自动留存更新前快照「${snapName}」（检测到 ${changeCount} 处装备变动）`)
+        return true
       })
-      writeSnapshotStore(uid, snapshots, true)
-      global.Bot?.logger?.mark?.(`【配装快照】UID:${uid} 已自动留存更新前快照「${snapName}」（检测到 ${changeCount} 处装备变动）`)
-      return true
     } catch (err) {
       global.logger?.error?.(`【配装快照】自动留存快照异常: ${err?.message || err}`)
       return false
@@ -654,8 +674,12 @@ const ArtifactSnapshot = {
   },
 
   async save (e) {
-    if (isSrMessage(e) || !Common.cfg('avatarProfile')) {
+    if (isSrMessage(e)) {
       return false
+    }
+    const enabled = checkSnapshotEnabled(e)
+    if (enabled !== true) {
+      return enabled === 'disabled'
     }
     const rawMsg = (e.original_msg || e.msg || '').trim()
     const match = SAVE_REG.exec(rawMsg)
@@ -708,51 +732,45 @@ const ArtifactSnapshot = {
       }
     }
 
-    return await withUidWriteLock(uid, async () => {
-      const initialStore = readSnapshotStore(uid)
-      const perm = await ensureSnapshotPermission(e, uid, initialStore, '保存')
-      if (!perm.allowed) {
-        return true
-      }
-      // 权限校验（异步）完成后重新读取最新索引，确保后续读-改-写之间无 await 交错
+    const initialStore = readSnapshotStore(uid)
+    const perm = await ensureSnapshotPermission(e, uid, initialStore, '保存')
+    if (!perm.allowed) {
+      return true
+    }
+
+    // 写锁仅覆盖纯索引读-改-写临界区；权限校验与耗时的出图/回复均在锁外执行
+    const writeRes = await withUidWriteLock(uid, () => {
       const store = readSnapshotStore(uid)
       const snapshots = store.snapshots
+      let finalName = snapName
 
       // 未指定名称时按时间命名，同分钟碰撞自动附加秒数避免重名；仍归入手动快照池
-      if (unnamed && snapshots.some(s => s.name === snapName)) {
-        snapName = moment(new Date(now)).format('MM-DD HH:mm:ss')
+      if (unnamed && snapshots.some(s => s.name === finalName)) {
+        finalName = moment(new Date(now)).format('MM-DD HH:mm:ss')
         let seq = 2
-        const baseName = snapName
-        while (snapshots.some(s => s.name === snapName)) {
-          snapName = `${baseName}(${seq++})`
+        const baseName = finalName
+        while (snapshots.some(s => s.name === finalName)) {
+          finalName = `${baseName}(${seq++})`
         }
       }
 
-      const finalExistingIdx = snapshots.findIndex(s => !isAutoSnapshot(s) && s.name === snapName)
+      const finalExistingIdx = snapshots.findIndex(s => !isAutoSnapshot(s) && s.name === finalName)
       const isOverwrite = !unnamed && finalExistingIdx !== -1
       const { manualCount } = countSnapshotPools(snapshots)
 
-      if (!unnamed && !isOverwrite && snapshots.some(s => isAutoSnapshot(s) && s.name === snapName)) {
-        e.reply(`名称「${snapName}」与已有自动快照重名`)
-        return true
+      if (!unnamed && !isOverwrite && snapshots.some(s => isAutoSnapshot(s) && s.name === finalName)) {
+        return { errorMsg: `名称「${finalName}」与已有自动快照重名` }
       }
 
       // 手动快照（含未指定名称）满上限时拦截并返回快照列表，提示用户删除旧手动快照
       if (!isOverwrite && manualCount >= MAX_MANUAL_SNAPSHOTS) {
-        const img = await renderSnapshotListImage(e, uid, snapshots, extracted.panelUpdatedAt)
-        const tip = `UID ${uid} 已保存 ${manualCount}/${MAX_MANUAL_SNAPSHOTS} 份手动快照。\n请先发送 #删除快照 1 3 5... 清理后再保存。`
-        if (img) {
-          await e.reply([img, tip])
-        } else {
-          await e.reply(tip)
-        }
-        return true
+        return { capReached: true, snapshots, manualCount }
       }
 
       const newId = `${now}-${Math.random().toString(36).slice(2, 6)}`
       const newSnap = {
         id: newId,
-        name: snapName,
+        name: finalName,
         isAuto: false,
         autoNamed: false,
         createdAt: now,
@@ -769,38 +787,66 @@ const ArtifactSnapshot = {
       }
       snapshots.unshift(newSnap)
       const saved = writeSnapshotStore(uid, snapshots, store.ckProtected || perm.hasSelfCk)
-      const afterCounts = countSnapshotPools(saved)
-
-      const panelTimeText = formatTime(extracted.panelUpdatedAt)
-      const stalePanelWarning = Boolean(extracted.panelUpdatedAt && (now - extracted.panelUpdatedAt > 3600 * 1000))
-      const saveStatusText = `已${isOverwrite ? '覆盖更新' : '保存'}手动快照「#1 ${snapName}」`
-
-      const img = await renderSnapshotListImage(e, uid, saved, extracted.panelUpdatedAt, {
-        justSavedId: newId,
-        saveStatusText,
-        stalePanelWarning
-      })
-      if (img) {
-        await e.reply(img)
-        return true
+      return {
+        ok: true,
+        saved,
+        newId,
+        snapName: finalName,
+        isOverwrite,
+        afterCounts: countSnapshotPools(saved)
       }
-
-      const staleHint = stalePanelWarning
-        ? '\n提示：当前本地面板更新时间较早，如刚调整过装备建议先 #米游社更新面板 再重新保存'
-        : ''
-      e.reply([
-        `${saveStatusText}（手动 ${afterCounts.manualCount}/${MAX_MANUAL_SNAPSHOTS} · 自动 ${afterCounts.autoCount}/${MAX_AUTO_SNAPSHOTS}）`,
-        `UID：${uid} ｜ 记录角色：${extracted.avatarCount} 名`,
-        `当前面板最近更新：${panelTimeText}${staleHint}`,
-        '后续更新面板后发送 #快照对比 即可生成还原清单'
-      ].join('\n'))
-      return true
     })
+
+    if (writeRes.errorMsg) {
+      e.reply(writeRes.errorMsg)
+      return true
+    }
+
+    if (writeRes.capReached) {
+      const img = await renderSnapshotListImage(e, uid, writeRes.snapshots, extracted.panelUpdatedAt)
+      const tip = `UID ${uid} 已保存 ${writeRes.manualCount}/${MAX_MANUAL_SNAPSHOTS} 份手动快照。\n请先发送 #删除快照 1 3 5... 清理后再保存。`
+      if (img) {
+        await e.reply([img, tip])
+      } else {
+        await e.reply(tip)
+      }
+      return true
+    }
+
+    const { saved, newId, snapName: savedName, isOverwrite, afterCounts } = writeRes
+    const panelTimeText = formatTime(extracted.panelUpdatedAt)
+    const stalePanelWarning = Boolean(extracted.panelUpdatedAt && (now - extracted.panelUpdatedAt > 3600 * 1000))
+    const saveStatusText = `已${isOverwrite ? '覆盖更新' : '保存'}手动快照「#1 ${savedName}」`
+
+    const img = await renderSnapshotListImage(e, uid, saved, extracted.panelUpdatedAt, {
+      justSavedId: newId,
+      saveStatusText,
+      stalePanelWarning
+    })
+    if (img) {
+      await e.reply(img)
+      return true
+    }
+
+    const staleHint = stalePanelWarning
+      ? '\n提示：当前本地面板更新时间较早，如刚调整过装备建议先 #米游社更新面板 再重新保存'
+      : ''
+    e.reply([
+      `${saveStatusText}（手动 ${afterCounts.manualCount}/${MAX_MANUAL_SNAPSHOTS} · 自动 ${afterCounts.autoCount}/${MAX_AUTO_SNAPSHOTS}）`,
+      `UID：${uid} ｜ 记录角色：${extracted.avatarCount} 名`,
+      `当前面板最近更新：${panelTimeText}${staleHint}`,
+      '后续更新面板后发送 #快照对比 即可生成还原清单'
+    ].join('\n'))
+    return true
   },
 
   async list (e) {
-    if (isSrMessage(e) || !Common.cfg('avatarProfile')) {
+    if (isSrMessage(e)) {
       return false
+    }
+    const enabled = checkSnapshotEnabled(e)
+    if (enabled !== true) {
+      return enabled === 'disabled'
     }
     const uid = await resolveSelfUid(e)
     if (!uid) {
@@ -832,8 +878,12 @@ const ArtifactSnapshot = {
   },
 
   async diff (e) {
-    if (isSrMessage(e) || !Common.cfg('avatarProfile')) {
+    if (isSrMessage(e)) {
       return false
+    }
+    const enabled = checkSnapshotEnabled(e)
+    if (enabled !== true) {
+      return enabled === 'disabled'
     }
     const rawMsg = (e.original_msg || e.msg || '').trim()
     const match = DIFF_REG.exec(rawMsg)
@@ -940,8 +990,12 @@ const ArtifactSnapshot = {
   },
 
   async remove (e) {
-    if (isSrMessage(e) || !Common.cfg('avatarProfile')) {
+    if (isSrMessage(e)) {
       return false
+    }
+    const enabled = checkSnapshotEnabled(e)
+    if (enabled !== true) {
+      return enabled === 'disabled'
     }
     const rawMsg = (e.original_msg || e.msg || '').trim()
     const match = DEL_REG.exec(rawMsg)
@@ -957,17 +1011,17 @@ const ArtifactSnapshot = {
       return true
     }
 
-    return await withUidWriteLock(uid, async () => {
-      const initialStore = readSnapshotStore(uid)
-      const perm = await ensureSnapshotPermission(e, uid, initialStore, '删除')
-      if (!perm.allowed) {
-        return true
-      }
+    const initialStore = readSnapshotStore(uid)
+    const perm = await ensureSnapshotPermission(e, uid, initialStore, '删除')
+    if (!perm.allowed) {
+      return true
+    }
+
+    const delRes = await withUidWriteLock(uid, () => {
       const store = readSnapshotStore(uid)
       const snapshots = store.snapshots
       if (snapshots.length === 0) {
-        e.reply(`UID ${uid} 当前没有已保存的配装快照。`)
-        return true
+        return { replyMsg: `UID ${uid} 当前没有已保存的配装快照。` }
       }
 
       const tokens = splitTokens(argText)
@@ -976,18 +1030,15 @@ const ArtifactSnapshot = {
       if (isAllCmd || (tokens.length > 0 && tokens[0] === '全部')) {
         const confirmed = tokens.includes('确认')
         if (!confirmed) {
-          e.reply(`确认要清空 UID ${uid} 的全部 ${snapshots.length} 份配装快照吗？\n请发送 #删除全部快照 确认 以执行清空。`)
-          return true
+          return { replyMsg: `确认要清空 UID ${uid} 的全部 ${snapshots.length} 份配装快照吗？\n请发送 #删除全部快照 确认 以执行清空。` }
         }
         clearAllSnapshotPayloads(uid)
         writeSnapshotStore(uid, [], store.ckProtected || perm.hasSelfCk)
-        e.reply(`已清空 UID ${uid} 的全部 ${snapshots.length} 份配装快照。`)
-        return true
+        return { replyMsg: `已清空 UID ${uid} 的全部 ${snapshots.length} 份配装快照。` }
       }
 
       if (tokens.length === 0) {
-        e.reply('请指定要删除的快照编号或名称（支持空格分隔批量删除），例如：\n#删除快照 1 2 3\n发送 #快照列表 可查看全部编号。')
-        return true
+        return { replyMsg: '请指定要删除的快照编号或名称（支持空格分隔批量删除），例如：\n#删除快照 1 2 3\n发送 #快照列表 可查看全部编号。' }
       }
 
       const removeIdxSet = new Set()
@@ -1020,8 +1071,7 @@ const ArtifactSnapshot = {
       }
 
       if (removeIdxSet.size === 0) {
-        e.reply(`未找到指定的快照：${notFound.join('、')}\n发送 #快照列表 可查看当前编号与名称。`)
-        return true
+        return { replyMsg: `未找到指定的快照：${notFound.join('、')}\n发送 #快照列表 可查看当前编号与名称。` }
       }
 
       const removedLabels = []
@@ -1047,14 +1097,22 @@ const ArtifactSnapshot = {
       if (notFound.length > 0) {
         lines.push(`未匹配项（已忽略）：${notFound.join('、')}`)
       }
-      e.reply(lines.join('\n'))
-      return true
+      return { replyMsg: lines.join('\n') }
     })
+
+    if (delRes?.replyMsg) {
+      e.reply(delRes.replyMsg)
+    }
+    return true
   },
 
   async panel (e) {
-    if (!Common.cfg('avatarProfile')) {
+    if (isSrMessage(e)) {
       return false
+    }
+    const enabled = checkSnapshotEnabled(e)
+    if (enabled !== true) {
+      return enabled === 'disabled'
     }
     return await renderSnapshotPanel(e, {
       isSrMessage,
