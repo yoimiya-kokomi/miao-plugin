@@ -16,6 +16,9 @@ export default class ProfileServ extends Base {
   }
 
   get name () {
+    if (this._cfg.getName) {
+      return this._cfg.getName.call(this)
+    }
     let url = this.getCfg('url')
     return this._name || url.replace('https://', '').replace('/', '').trim()
   }
@@ -33,7 +36,7 @@ export default class ProfileServ extends Base {
 
   // 请求当前面板服务
   async getReqParam (uid, game = 'gs') {
-    let url = this.getCfg('url')
+    let url = this._cfg.getUrl ? this._cfg.getUrl.call(this) : this.getCfg('url')
     let profileApi = this.getCfg('listApi')
     let cfg = this._cfg
 

@@ -40,28 +40,50 @@ const componentOverrides = {
   // ---- 面板服务 ----
   profileServer: {
     component: 'Select',
-    bottomHelpMessage: '面板服务选择：0:自动，1:喵Api(需具备Token)，2:Enka-API，3:MiniGG-Api，4:Hutao-Enka代理。如需分服务器设置（国服/B服/外服，如112），请使用【#喵喵设置面板服务112】命令',
+    bottomHelpMessage: '面板服务选择：0:自动，1:喵Api(需具备Token)，2:Enka-API，3:MiniGG-Api，4:Hutao-Enka代理，5:自定义服务(需配置自定义地址)。如需分服务器设置（国服/B服/外服，如552），请使用【#喵喵设置面板服务552】命令',
     componentProps: {
       options: [
         { label: '0 - 自动', value: '0' },
         { label: '1 - 喵Api (需具备Token)', value: '1' },
         { label: '2 - Enka-API', value: '2' },
         { label: '3 - MiniGG-Api', value: '3' },
-        { label: '4 - Hutao-Enka代理', value: '4' }
+        { label: '4 - Hutao-Enka代理', value: '4' },
+        { label: '5 - 自定义服务 (需配置自定义地址)', value: '5' }
       ]
+    }
+  },
+  profileServerName: {
+    componentProps: {
+      placeholder: '默认显示：自定义服务'
+    }
+  },
+  profileServerUrl: {
+    componentProps: {
+      placeholder: '填写 UID 前面的 URL，如 https://enka.network/api/uid/'
     }
   },
   srProfileServer: {
     component: 'Select',
-    bottomHelpMessage: '星铁面板服务选择：0:自动，1:喵Api(需具备Token)，2:Mihomo，3:Avocado(鳄梨)，4:EnkaHSR。如需分服务器设置（国服/B服/外服，如114），请使用【#喵喵设置星铁面板服务114】命令',
+    bottomHelpMessage: '星铁面板服务选择：0:自动，1:喵Api(需具备Token)，2:Mihomo，3:Avocado(鳄梨)，4:EnkaHSR，5:自定义服务(需配置星铁自定义地址)。如需分服务器设置（国服/B服/外服，如554），请使用【#喵喵设置星铁面板服务554】命令',
     componentProps: {
       options: [
         { label: '0 - 自动', value: '0' },
         { label: '1 - 喵Api (需具备Token)', value: '1' },
         { label: '2 - Mihomo', value: '2' },
         { label: '3 - Avocado (鳄梨)', value: '3' },
-        { label: '4 - EnkaHSR', value: '4' }
+        { label: '4 - EnkaHSR', value: '4' },
+        { label: '5 - 自定义服务 (需配置星铁自定义地址)', value: '5' }
       ]
+    }
+  },
+  srProfileServerName: {
+    componentProps: {
+      placeholder: '默认显示：自定义服务'
+    }
+  },
+  srProfileServerUrl: {
+    componentProps: {
+      placeholder: '填写 UID 前面的 URL，如 https://api.mihomo.me/sr_info/'
     }
   },
   teamCalc: {
@@ -205,7 +227,7 @@ export function supportGuoba () {
           }
           let ret
           if (item.input) {
-            ret = item.input(val)
+            ret = item.input(val, Cfg.get(cfgKey, item.def))
           } else if (item.type === 'num') {
             ret = val * 1 || item.def
           } else if (item.type === 'str') {

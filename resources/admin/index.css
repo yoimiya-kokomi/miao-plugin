@@ -57,6 +57,11 @@ body {
   right: 0;
   height: 36px;
   width: 160px;
+  padding: 0 10px;
+  box-sizing: border-box;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   text-align: center;
   line-height: 36px;
   font-size: 16px;

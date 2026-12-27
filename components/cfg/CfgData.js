@@ -16,7 +16,7 @@ let cfgData = {
           val = cfgItem.input(val)
         }
         if (cfgItem.type === 'str') {
-          ret.push(`export const ${cfgKey} = '${val.toString()}'`, '')
+          ret.push(`export const ${cfgKey} = ${JSON.stringify(String(val))}`, '')
         } else {
           ret.push(`export const ${cfgKey} = ${val.toString()}`, '')
         }

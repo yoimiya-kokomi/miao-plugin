@@ -72,6 +72,10 @@ export default class ProfileReq extends Base {
     this.serv = serv
     let uid = this.uid
     let reqParam = await serv.getReqParam(uid, player.game)
+    if (!['mysPanel', 'mysPanelHSR'].includes(serv._cfg.id) && !reqParam.url) {
+      const cmd = player.game === 'sr' ? '#喵喵设置星铁自定义地址' : '#喵喵设置自定义地址'
+      return this.err(`已选择${serv.name}，但尚未配置自定义面板地址，请前往锅巴后台或使用 ${cmd} <URL> 填写`)
+    }
     let cdTime = await this.inCd()
     if (cdTime && !process.argv.includes('web-debug')) {
       // return this.err(`请求过快，请${cdTime}秒后重试..`)
