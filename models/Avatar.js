@@ -314,8 +314,10 @@ export default class Avatar extends Base {
     ds.weapon && this.setWeapon(ds.weapon)
     ds.talent && this.setTalent(ds.talent, 'original', source)
     let artis = ds.mysArtis || ds.artis
-    // 只要具备圣遗物信息，就更新mysArtis
-    this._mysArtis.setArtisData(artis)
+    // 只要具备圣遗物信息，就更新mysArtis（避免 mys 概览接口未传 artis 时误清空）
+    if (artis) {
+      this._mysArtis.setArtisData(artis)
+    }
     delete this._now
   }
 
