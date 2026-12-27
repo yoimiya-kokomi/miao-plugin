@@ -57,7 +57,7 @@ let Avatar = {
     if (isRelease && avatar.hasData) {
       data = avatar.getDetail()
       data.imgs = char.imgs
-      data.source = avatar._source
+      data.source = avatar.dataSource
       data.artis = avatar.getArtisDetail(!avatar.hasArtis())
       data.updateTime = moment(new Date(avatar._time)).format('MM-DD HH:mm')
       if (data.hasTalent) {

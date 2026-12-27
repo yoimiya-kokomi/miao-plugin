@@ -2,6 +2,7 @@
 * 此配置文件为系统使用，请勿修改，否则可能无法正常使用
 * 如需自定义配置请复制修改上一级profile_default.js
 * */
+import { buildCustomApiUrl } from '../../models/serv/api/CustomUrl.js'
 
 export const miaoApi = {
   listApi: ({ url, uid, diyCfg, game = 'gs' }) => {
@@ -74,6 +75,20 @@ export const mysPanelHSRApi = {
   listApi: ({ url, uid, diyCfg }) => {
     return ''
   }
+}
+
+const buildCustomListApi = ({ url, uid }) => buildCustomApiUrl(url, uid)
+
+export const customGsApi = {
+  url: '',
+  userAgent: 'Miao-Plugin/3.1',
+  listApi: buildCustomListApi
+}
+
+export const customSrApi = {
+  url: '',
+  userAgent: 'Miao-Plugin/3.1',
+  listApi: buildCustomListApi
 }
 
 export const requestInterval = 3

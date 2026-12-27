@@ -42,10 +42,10 @@ export default {
     return data
   },
 
-  updatePlayer (player, data) {
+  updatePlayer (player, data, source = 'enka') {
     player.setBasicData(Data.getData(data.playerInfo, 'name:nickname,face:profilePicture.avatarID,card:nameCardID,level,word:worldLevel,sign:signature'))
     lodash.forEach(data.avatarInfoList, (ds) => {
-      let ret = EnkaData.setAvatar(player, ds)
+      let ret = EnkaData.setAvatar(player, ds, source)
       if (ret) {
         player._update.push(ret.id)
       }

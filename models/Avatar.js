@@ -1,6 +1,6 @@
 import lodash from 'lodash'
 
-import { Data, Format } from '#miao'
+import { Cfg, Data, Format } from '#miao'
 import { Character, ProfileDmg, Weapon } from './index.js'
 import Base from './Base.js'
 import Attr from './attr/Attr.js'
@@ -80,7 +80,9 @@ export default class Avatar extends Base {
       mys: '米游社',
       homo: 'Mihomo',
       customize: '预设面板',
-      share: '外部导入'
+      share: '外部导入',
+      customGs: String(Cfg.get('profileServerName', '') || '').trim() || '自定义服务',
+      customSr: String(Cfg.get('srProfileServerName', '') || '').trim() || '自定义服务'
     }[this._source] || this._source
   }
 

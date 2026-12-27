@@ -13,6 +13,7 @@ import avocadoApi from './api/AvocadoApi.js'
 import enkaHSRApi from './api/EnkaHSRApi.js'
 import mysPanelApi from './api/MysPanelApi.js'
 import mysPanelHSRApi from './api/MysPanelHSRApi.js'
+import { customGsApi, customSrApi } from './api/CustomApi.js'
 
 const apis = {
   miao: miaoApi,
@@ -23,7 +24,9 @@ const apis = {
   mysPanel: mysPanelApi,
   avocado: avocadoApi,
   enkaHSR: enkaHSRApi,
-  mysPanelHSR: mysPanelHSRApi
+  mysPanelHSR: mysPanelHSRApi,
+  customGs: customGsApi,
+  customSr: customSrApi
 }
 
 const servs = {}
@@ -56,16 +59,18 @@ const Serv = {
     }
 
     // 如果指定了序号，则返回对应服务。0和1已前置判断
-    // 原神：0自动，1喵，2Enka，3Mgg，4:Hutao，5:米游社
-    // 星铁：0自动，1喵，2Mihomo，3Avocado，4EnkaHSR，5:米游社
+    // 原神：0自动，1喵，2Enka，3Mgg，4:Hutao，5:自定义
+    // 星铁：0自动，1喵，2Mihomo，3Avocado，4EnkaHSR，5:自定义
     let servKey = isGs ? {
       2: 'enka',
       3: 'mgg',
       4: 'hutao',
+      5: 'customGs'
     } : {
       2: 'homo',
       3: 'avocado',
       4: 'enkaHSR',
+      5: 'customSr'
     }
     if (servKey[servIdx]) {
       return Serv.serv(servKey[servIdx])
