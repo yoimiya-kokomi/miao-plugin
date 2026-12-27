@@ -74,6 +74,10 @@ export default function (staticIdx, keyIdx) {
         }
       }
     ],
-    金血铭刻的时代: [staticIdx(1, 'atkPct')]
+    金血铭刻的时代: [staticIdx(1, 'atkPct')],
+    闪亮如她: [
+      staticIdx(1, 'atkPct'),
+      keyIdx('施放终结技后使我方全体行动提前24%，暴击伤害提高[cdmg]%，持续4回合', 'cdmg', 2)
+    ]
   }
 }
