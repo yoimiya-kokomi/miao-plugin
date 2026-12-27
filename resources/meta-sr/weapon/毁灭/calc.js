@@ -159,6 +159,31 @@ export default function (staticIdx, keyIdx) {
           }
         }
       }
+    ],
+    雨天请勿排班: [
+      staticIdx(1, 'cdmg'),
+      staticIdx(2, 'recharge'),
+      (tables) => {
+        return {
+          title: '持有【零食】时攻击力提高[atkPct]%',
+          check: ({ params }) => params.rainFood !== false,
+          data: { atkPct: tables[3] }
+        }
+      },
+      (tables) => {
+        return {
+          title: '持有【冰饮】时普攻和终结技伤害无视目标[ignore]%防御力',
+          check: ({ params }) => params.rainIceDrink !== false,
+          data: { aIgnore: tables[4], qIgnore: tables[4] }
+        }
+      },
+      (tables) => {
+        return {
+          title: '同时持有【零食】和【冰饮】时，普攻和终结技伤害额外无视目标[ignore]%防御力',
+          check: ({ params }) => params.rainGoodMood !== false,
+          data: { aIgnore: tables[5], qIgnore: tables[5] }
+        }
+      }
     ]
   }
 }
