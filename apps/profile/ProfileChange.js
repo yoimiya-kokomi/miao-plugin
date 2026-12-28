@@ -4,6 +4,7 @@
 import lodash from 'lodash'
 import { Data, Meta } from '#miao'
 import { Character, ArtifactSet, Avatar, Weapon, Player } from '#miao.models'
+import ProfileStatMod from './ProfileStatMod.js'
 
 // 默认武器
 let defWeapon = {
@@ -79,6 +80,17 @@ const ProfileChange = {
       if (!txt) {
         return true
       }
+
+      // 匹配 +/- 属性变换（如 +30暴击 -10%大攻击），剩余文本继续走换装匹配
+      let statRet = ProfileStatMod.extract(txt)
+      if (statRet.statMods.length) {
+        change.statMods = (change.statMods || []).concat(statRet.statMods)
+        txt = statRet.rest
+        if (!txt) {
+          return true
+        }
+      }
+
       // 匹配圣遗物
       let keyRet = keyReg.exec(txt)
       if (keyRet && keyRet[4]) {
@@ -328,6 +340,10 @@ const ProfileChange = {
     }
     ret.setArtis(artis)
     ret.calcAttr()
+    // 应用面板属性加减（+/-）
+    if (ds.statMods?.length) {
+      ProfileStatMod.apply(ret, ds.statMods)
+    }
     return ret
   }
 }
