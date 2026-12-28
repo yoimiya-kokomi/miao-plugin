@@ -64,3 +64,16 @@ export const requestInterval = 5
 export const profileImgSrc = [
   'profile'
 ]
+
+/**
+ * 圣遗物 OCR 识别服务
+ *
+ * 可接入外部服务，也可自行搭建；需实现下方接口。留空表示不启用。
+ *   POST {url}/ocr/profilechange/{game}    game 为 gs 或 sr
+ *   Content-Type: application/json
+ *   请求：{ "image": "图片URL" }
+ *   响应：{ "data": [{ "type": "arti1", "data": {...} }] }（data 也可为单个对象）
+ */
+export const ocrApi = {
+  url: ''
+}

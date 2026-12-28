@@ -304,9 +304,16 @@ const ProfileChange = {
     let artis = getSource(ds.artis)?.artis?.toJSON() || {}
     for (let idx = 1; idx <= (isGs ? 5 : 6); idx++) {
       if (ds['arti' + idx]) {
-        let source = getSource(ds['arti' + idx])
-        if (source && source.artis && source.artis[idx]) {
-          artis[idx] = lodash.cloneDeep(source.artis[idx])
+        if (ds['arti' + idx].mode === 'raw') {
+          // 直接使用传入的圣遗物数据，不查源面板
+          let raw = lodash.cloneDeep(ds['arti' + idx])
+          delete raw.mode
+          artis[idx] = raw
+        } else {
+          let source = getSource(ds['arti' + idx])
+          if (source && source.artis && source.artis[idx]) {
+            artis[idx] = lodash.cloneDeep(source.artis[idx])
+          }
         }
       }
       let artisIdx = (isGs ? '00111' : '001122')[idx - 1]

@@ -98,4 +98,9 @@ export const profileImgSrc = [
   'profile'
 ]
 
+// 圣遗物 OCR 识别服务默认地址，如需自定义请复制修改profile_default.js
+export const ocrApi = {
+  url: ''
+}
+
 export const isSys = true

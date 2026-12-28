@@ -5,6 +5,7 @@ import { Cfg, Common, Data, Format } from '#miao'
 import { Button, MysApi, ProfileRank, Character, Weapon, Artifact } from '#miao.models'
 
 import ProfileChange from './ProfileChange.js'
+import ProfileOCR from './ProfileOCR.js'
 import { profileArtis } from './ProfileArtis.js'
 import { ProfileWeapon } from './ProfileWeapon.js'
 
@@ -24,6 +25,9 @@ let ProfileDetail = {
     let profileChange = false
     let changeMsg = msg
     let pc = ProfileChange.matchMsg(msg)
+
+    // 圣遗物 OCR 识别：未配置服务地址时不生效
+    await ProfileOCR.applyOCR(pc, e)
 
     if (pc && pc.char && pc.change) {
       if (!Cfg.get('profileChange')) {

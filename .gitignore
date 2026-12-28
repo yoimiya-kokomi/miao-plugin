@@ -1,17 +1,14 @@
-*.psd
+# IDE
 .idea
 .vscode
-/tools/char-data-sprider.js
-/components/cfg.json
-/resources/miao-res-plus/
-/components/setting.json
+
+# 设计源文件
+*.psd
+
+# 配置文件
 /config.js
-*.css.map
-/resources/character-img/*/upload/
-/resources/help/help-list.js
-/resources/help/help-cfg.js
-/resources/help/theme/*
-!/resources/help/theme/default
+/components/cfg.json
+/components/setting.json
 /config/character.js
 /config/profile.js
 /config/help.js
@@ -19,6 +16,33 @@
 /config/cfg.js
 /config/alias_gs.cfg
 /config/alias_sr.cfg
+
+# 资源缓存
+/resources/miao-res-plus/
+/resources/character-img/*/upload/
+/resources/help/help-list.js
+/resources/help/help-cfg.js
+/resources/help/theme/*
+!/resources/help/theme/default
 /resources/profile/super-character/*
 /resources/profile/normal-character/*
+/dev/
+
+# 构建产物
+*.css.map
+
+# 工具脚本
+/tools/char-data-sprider.js
+
+# 依赖
 /node_modules/
+
+# Windows 缩略图
+Thumbs.db
+
+# AI AGENTS 工作区
+.claude/
+.dsh/
+.codex/
+.gemini/
+.opencode/
