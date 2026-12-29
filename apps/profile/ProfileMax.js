@@ -690,6 +690,12 @@ export async function profileMaxDmgBuild (e, char, paramStr, game, uid, routeDmg
     summaryLines.push(`┃ ${posName}·${setAbbr}  ← ${arti.avatar}`)
   }
 
+  // 启发式搜索说明：仅在本轮搜索确实被截断时提升提示等级
+  let truncated = search.stats.budgetHit || search.stats.completedJobs < search.stats.jobs
+  summaryLines.push(truncated
+    ? '※ 启发式搜索且搜索达到上限，结果可能不是全局最优'
+    : '※ 最强面板为启发式搜索，个别情况下可能不是全局最优')
+
   return {
     profile: virtual,
     char,
