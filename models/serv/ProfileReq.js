@@ -68,7 +68,6 @@ export default class ProfileReq extends Base {
   }
 
   async requestProfile (player, serv) {
-    let self = this
     this.serv = serv
     let uid = this.uid
     let reqParam = await serv.getReqParam(uid, player.game)
@@ -81,11 +80,10 @@ export default class ProfileReq extends Base {
       // return this.err(`请求过快，请${cdTime}秒后重试..`)
     }
     await this.setCd(20)
-    // 若3秒后还未响应则返回提示
-    setTimeout(() => {
-      if (self._isReq) {
-        this.e.reply(`开始获取uid:${uid}的数据，可能会需要一定时间~`)
-      }
+    // MysApi 会临时包装 e.reply 并标记已回复，进度提示不能占用最终回复。
+    const sendProgress = this.e.reply.bind(this.e)
+    const progress = setTimeout(() => {
+      if (!this.e._isReplyed) sendProgress(`开始获取uid:${uid}的数据，可能会需要一定时间~`)
     }, 2000)
     // 发起请求
     this.log(`${logger.yellow('开始请求数据')}，面板服务：${serv.name}...`)
@@ -94,7 +92,6 @@ export default class ProfileReq extends Base {
     try {
       let params = reqParam.params || {}
       params.timeout = params.timeout || 1000 * 20
-      self._isReq = true
       let mys
       switch (serv._cfg.id) {
         case 'mysPanel':
@@ -118,7 +115,6 @@ export default class ProfileReq extends Base {
           let req = await fetch(reqParam.url, params)
           data = await req.text()
       }
-      self._isReq = false
       const reqTime = new Date() * 1 - startTime
       this.log(`${logger.green(`请求结束，请求用时${reqTime}ms`)}，面板服务：${serv.name}...`)
       if (data[0] === '<') {
@@ -133,8 +129,9 @@ export default class ProfileReq extends Base {
       }
     } catch (e) {
       logger.error('面板请求错误', e)
-      self._isReq = false
       data = {}
+    } finally {
+      clearTimeout(progress)
     }
     data = await serv.response(data, this, player.game)
     // 设置CD
