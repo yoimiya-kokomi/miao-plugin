@@ -1,13 +1,16 @@
 /**
- * 面板搭配搜索 — 最高分面板
+ * 面板搭配搜索 — 最高分 / 最强
  *
- * 路由：#我的胡桃最高分面板 魔女2+追忆2 火伤杯 换护摩之杖
+ * 路由：
+ *   #我的胡桃最高分面板 魔女2+追忆2 火伤杯 换护摩之杖
+ *   #我的胡桃最强面板   魔女4           换护摩之杖
  *
- * 搜索公共逻辑（约束解析、候选构建、评分回溯）位于 models/artis/ArtisSearch.js，
- * 本文件只保留指令入口、数据收集与结果编排。
+ * 公共逻辑位于 models/artis/ArtisSearch.js（约束/候选/评分回溯）与
+ * models/artis/ArtisDmgSearch.js（伤害搜索），本文件只保留指令入口与编排。
  */
 import lodash from 'lodash'
-import { Character, Player, Artifact, ArtifactSet, Weapon } from '#miao.models'
+import { Format } from '#miao'
+import { Character, MysApi, Player, Artifact, ArtifactSet, Weapon } from '#miao.models'
 import ArtisMarkCfg from '../../models/artis/ArtisMarkCfg.js'
 import ArtisMark from '../../models/artis/ArtisMark.js'
 import {
@@ -18,8 +21,10 @@ import {
   findBestCombination,
   parseMaxParams,
   recalcArtisMark,
-  resolveLockedArti
+  resolveLockedArti,
+  satisfiesConstraint
 } from '../../models/artis/ArtisSearch.js'
+import { searchBestDamage } from '../../models/artis/ArtisDmgSearch.js'
 import ProfileChange from './ProfileChange.js'
 import ProfileDetail from './ProfileDetail.js'
 import { getTargetUid } from './ProfileCommon.js'
@@ -33,52 +38,9 @@ const DEF_WEAPON = {
   sword: '西风剑'
 }
 
-/**
- * 最高分面板搭配搜索
- * @param {Object} e        - 事件对象
- * @param {Object} char     - 角色 Character 对象
- * @param {string} paramStr - 参数字符串
- * @param {string} game     - 'gs' | 'sr'
- * @param {number} uid      - 当前用户 UID
- * @returns {Promise<{profile:Avatar, char:Object, summary:string}|null>}
- */
-export async function profileMaxScoreBuild (e, char, paramStr, game, uid) {
-  const isGs = game === 'gs'
-  const isSr = !isGs
-  const POS_COUNT = isSr ? 6 : 5
-  const posNames = POS_NAMES[game]
-
-  // ============================================================
-  // 阶段 1：剥离搜索独有令牌 + matchMsg 解析换装
-  // ============================================================
-  let { setConstraints, mainStats, restTokens } = parseMaxParams(paramStr, game)
-
-  let pc = null
-  if (restTokens.length) {
-    let mockCmd = buildMockCmd(char.name, restTokens, game, char.weaponType)
-    if (mockCmd) pc = ProfileChange.matchMsg(mockCmd)
-  }
-
-  // ============================================================
-  // 阶段 2：解析锁定位置（换指定圣遗物位置 → 从来源取实际数据）
-  // ============================================================
-  let lockedByChange = {}
-
-  if (pc) {
-    for (let pos = 1; pos <= POS_COUNT; pos++) {
-      let key = 'arti' + pos
-      if (pc.change?.[key]) {
-        let resolved = resolveLockedArti(pc.change[key], uid, game)
-        if (resolved) lockedByChange[pos] = { ...resolved, layer: 'change' }
-      }
-    }
-  }
-
-  // ============================================================
-  // 阶段 3：收集该玩家全部 4/5 星圣遗物
-  // ============================================================
+/** 收集玩家全部 4/5 星圣遗物，构建搜索条目 */
+function collectAllArtis (player, game, uid) {
   let allArtis = []
-  let player = Player.create(uid, game)
   let profiles = player.getProfiles()
 
   for (let id in profiles) {
@@ -118,55 +80,13 @@ export async function profileMaxScoreBuild (e, char, paramStr, game, uid) {
       })
     })
   }
+  return allArtis
+}
 
-  if (allArtis.length === 0) {
-    e.reply(`未找到可用的${isSr ? '遗器' : '圣遗物'}数据，请先使用 #mys更新面板 获取角色面板后再查看。`)
-    return null
-  }
-
-  // ============================================================
-  // 阶段 4：按位置分组 + 注入锁定位置
-  // ============================================================
-  let artsByPos = {}
-  for (let i = 1; i <= POS_COUNT; i++) artsByPos[i] = []
-  for (let arti of allArtis) {
-    if (artsByPos[arti.idx]) artsByPos[arti.idx].push(arti)
-  }
-
-  // 锁定位置用来源数据覆盖（单条数组 → 搜索时该位置只有这一个选择）
-  for (let pos of Object.keys(lockedByChange)) {
-    let lk = lockedByChange[Number(pos)]
-    artsByPos[Number(pos)] = [buildArtiEntry(lk.arti, lk.pos, lk.srcProfile, game)]
-  }
-
-  // ============================================================
-  // 阶段 5：主词条过滤
-  // ============================================================
-  for (let ms of mainStats) {
-    if (artsByPos[ms.pos]) {
-      artsByPos[ms.pos] = artsByPos[ms.pos].filter(
-        arti => arti._raw.main.key === ms.rawKey
-      )
-    }
-  }
-
-  // ============================================================
-  // 阶段 6：检查位置缺失
-  // ============================================================
-  let missing = []
-  for (let pos = 1; pos <= POS_COUNT; pos++) {
-    if (artsByPos[pos].length === 0) missing.push(posNames[pos - 1])
-  }
-  if (missing.length > 0) {
-    let reason = mainStats.length ? '（可能是主词条过滤导致）' : ''
-    e.reply(`${isSr ? '遗器' : '圣遗物'}数据不完整，缺少位置：${missing.join('、')}${reason}。请先获取角色面板。`)
-    return null
-  }
-
-  // ============================================================
-  // 阶段 7：枚举评分规则 + 搜索
-  // ============================================================
-  let targetProfile = player.getProfile(char.id)
+/** 根据当前面板构造目标角色的评分规则候选（探测属性法） */
+function getScoreRuleCandidates (char, targetProfile, game) {
+  const isGs = game === 'gs'
+  const isSr = !isGs
   let baseProfile = {
     char,
     weapon: targetProfile?.weapon || { name: '', affix: 1 },
@@ -195,26 +115,160 @@ export async function profileMaxScoreBuild (e, char, paramStr, game, uid) {
       seenCfg.set(cfg.classTitle, cfg)
     }
   }
+  return seenCfg
+}
 
-  if (seenCfg.size === 0) {
-    e.reply(`无法获取${char.name}的评分规则`)
-    return null
-  }
-
+/** 按评分规则回溯搜索 mark 最优组合 */
+function findBestMarkCombination (artsByPos, setConstraints, seenCfg, game, char, posCount) {
   let bestTotal = 0
   let bestCombo = null
   let bestCfg = null
 
   for (let [, cfg] of seenCfg) {
     let scoreFn = (arti) => recalcArtisMark(arti, cfg, game, char.elem || '')
-    let combo = findBestCombination(artsByPos, setConstraints, scoreFn, POS_COUNT)
-    if (combo && combo.length === POS_COUNT) {
+    let combo = findBestCombination(artsByPos, setConstraints, scoreFn, posCount)
+    if (combo && combo.length === posCount) {
       let total = combo.reduce((s, a) => s + (a.score || 0), 0)
       if (total > bestTotal) {
         bestTotal = total; bestCombo = combo; bestCfg = cfg
       }
     }
   }
+  return { bestTotal, bestCombo, bestCfg }
+}
+
+/** 解析搜索指令参数、伪指令换装与锁定圣遗物 */
+function parseMaxRequest (char, paramStr, game, uid, posCount) {
+  let parsed = parseMaxParams(paramStr, game)
+  let pc = null
+  if (parsed.restTokens.length) {
+    let mockCmd = buildMockCmd(char.name, parsed.restTokens, game, char.weaponType)
+    if (mockCmd) pc = ProfileChange.matchMsg(mockCmd)
+  }
+
+  let lockedByChange = {}
+  if (pc) {
+    for (let pos = 1; pos <= posCount; pos++) {
+      let key = 'arti' + pos
+      if (pc.change?.[key]) {
+        let resolved = resolveLockedArti(pc.change[key], uid, game)
+        if (resolved) lockedByChange[pos] = { ...resolved, layer: 'change' }
+      }
+    }
+  }
+  return { ...parsed, pc, lockedByChange }
+}
+
+/** 按位置分组、注入锁定位置、主词条过滤、检查缺失位置 */
+function prepareArtsByPos (allArtis, lockedByChange, mainStats, game, posCount) {
+  let artsByPos = {}
+  for (let i = 1; i <= posCount; i++) artsByPos[i] = []
+  for (let arti of allArtis) {
+    if (artsByPos[arti.idx]) artsByPos[arti.idx].push(arti)
+  }
+
+  // 锁定位置用来源数据覆盖（单条数组 → 搜索时该位置只有这一个选择）
+  for (let pos of Object.keys(lockedByChange)) {
+    let lk = lockedByChange[Number(pos)]
+    artsByPos[Number(pos)] = [buildArtiEntry(lk.arti, lk.pos, lk.srcProfile, game)]
+  }
+
+  for (let ms of mainStats) {
+    if (artsByPos[ms.pos]) {
+      artsByPos[ms.pos] = artsByPos[ms.pos].filter(
+        arti => arti._raw.main.key === ms.rawKey
+      )
+    }
+  }
+
+  let posNames = POS_NAMES[game]
+  let missing = []
+  for (let pos = 1; pos <= posCount; pos++) {
+    if (artsByPos[pos].length === 0) missing.push(posNames[pos - 1])
+  }
+  return { artsByPos, missing }
+}
+
+/** 构建最终虚拟面板的武器 change 数据（换层优先，否则回退目标面板武器） */
+function getWeaponChange (specWeapon, targetProfile, char, game) {
+  if (specWeapon?.weapon) {
+    let wepInfo = Weapon.get(specWeapon.weapon, game, char.weaponType) || Weapon.get(specWeapon.weapon, game)
+    return {
+      weapon: wepInfo?.name || specWeapon.weapon,
+      affix: Math.min(wepInfo?.maxAffix || 5, specWeapon.affix || 5),
+      level: Math.min(wepInfo?.maxLv || 90, specWeapon.level || 90)
+    }
+  }
+  let wSource = targetProfile?.weapon || {}
+  let wName = wSource.name || ''
+  let weaponInfo = Weapon.get(wName, game)
+  if (!weaponInfo && wName) {
+    weaponInfo = Weapon.get(wName, game, char.weaponType)
+  }
+  if (!weaponInfo) {
+    wName = DEF_WEAPON[char.weaponType] || '西风剑'
+    weaponInfo = Weapon.get(wName, game)
+  }
+  return {
+    weapon: weaponInfo?.name || '',
+    affix: Math.min(weaponInfo?.maxAffix || 5, wSource.affix || 5),
+    level: Math.min(weaponInfo?.maxLv || 90, wSource.level || 90)
+  }
+}
+
+/**
+ * 最高分面板搭配搜索
+ * @param {Object} e        - 事件对象
+ * @param {Object} char     - 角色 Character 对象
+ * @param {string} paramStr - 参数字符串
+ * @param {string} game     - 'gs' | 'sr'
+ * @param {number} uid      - 当前用户 UID
+ * @returns {Promise<{profile:Avatar, char:Object, summary:string}|null>}
+ */
+export async function profileMaxScoreBuild (e, char, paramStr, game, uid) {
+  const isGs = game === 'gs'
+  const isSr = !isGs
+  const POS_COUNT = isSr ? 6 : 5
+  const posNames = POS_NAMES[game]
+
+  // ============================================================
+  // 阶段 1+2：解析约束/换装参数与锁定圣遗物
+  // ============================================================
+  let { setConstraints, mainStats, pc, lockedByChange } = parseMaxRequest(char, paramStr, game, uid, POS_COUNT)
+
+  // ============================================================
+  // 阶段 3：收集该玩家全部 4/5 星圣遗物
+  // ============================================================
+  let player = Player.create(uid, game)
+  let allArtis = collectAllArtis(player, game, uid)
+
+  if (allArtis.length === 0) {
+    e.reply(`未找到可用的${isSr ? '遗器' : '圣遗物'}数据，请先使用 #mys更新面板 获取角色面板后再查看。`)
+    return null
+  }
+
+  // ============================================================
+  // 阶段 4-6：分组、锁定、主词条过滤与缺位检查
+  // ============================================================
+  let { artsByPos, missing } = prepareArtsByPos(allArtis, lockedByChange, mainStats, game, POS_COUNT)
+  if (missing.length > 0) {
+    let reason = mainStats.length ? '（可能是主词条过滤导致）' : ''
+    e.reply(`${isSr ? '遗器' : '圣遗物'}数据不完整，缺少位置：${missing.join('、')}${reason}。请先获取角色面板。`)
+    return null
+  }
+
+  // ============================================================
+  // 阶段 7：枚举评分规则 + 搜索
+  // ============================================================
+  let targetProfile = player.getProfile(char.id)
+  let seenCfg = getScoreRuleCandidates(char, targetProfile, game)
+
+  if (seenCfg.size === 0) {
+    e.reply(`无法获取${char.name}的评分规则`)
+    return null
+  }
+
+  let { bestTotal, bestCombo, bestCfg } = findBestMarkCombination(artsByPos, setConstraints, seenCfg, game, char, POS_COUNT)
 
   if (!bestCombo) {
     let label = setConstraints.length
@@ -377,31 +431,7 @@ export async function profileMaxScoreBuild (e, char, paramStr, game, uid) {
   }
 
   // --- 9b. 武器 ---
-  if (specWeapon?.weapon) {
-    let wepInfo = Weapon.get(specWeapon.weapon, game, char.weaponType) || Weapon.get(specWeapon.weapon, game)
-    mergedChange.weapon = {
-      weapon: wepInfo?.name || specWeapon.weapon,
-      affix: Math.min(wepInfo?.maxAffix || 5, specWeapon.affix || 5),
-      level: Math.min(wepInfo?.maxLv || 90, specWeapon.level || 90)
-    }
-  } else {
-    // 回退到目标面板武器
-    let wSource = targetProfile?.weapon || {}
-    let wName = wSource.name || ''
-    let weaponInfo = Weapon.get(wName, game)
-    if (!weaponInfo && wName) {
-      weaponInfo = Weapon.get(wName, game, char.weaponType)
-    }
-    if (!weaponInfo) {
-      wName = DEF_WEAPON[char.weaponType] || '西风剑'
-      weaponInfo = Weapon.get(wName, game)
-    }
-    mergedChange.weapon = {
-      weapon: weaponInfo?.name || '',
-      affix: Math.min(weaponInfo?.maxAffix || 5, wSource.affix || 5),
-      level: Math.min(weaponInfo?.maxLv || 90, wSource.level || 90)
-    }
-  }
+  mergedChange.weapon = getWeaponChange(specWeapon, targetProfile, char, game)
 
   // --- 9c. 角色等级/命座/天赋（换层）---
   let specChar = { ...(pc?.change?.char || {}) }
@@ -427,13 +457,254 @@ export async function profileMaxScoreBuild (e, char, paramStr, game, uid) {
 }
 
 /**
- * 最高分面板指令入口
- * 路由：#我的xxx最高分面板 [套装约束] [主词条] [换装参数]
+ * 最强面板搭配搜索
+ * @param {Object} e           - 事件对象
+ * @param {Object} char        - 角色 Character 对象
+ * @param {string} paramStr    - 参数字符串
+ * @param {string} game        - 'gs' | 'sr'
+ * @param {number} uid         - 当前用户 UID
+ * @param {number} routeDmgIdx - 路由捕获的伤害序号
+ * @returns {Promise<{profile:Avatar, char:Object, summary:string}|null>}
+ */
+export async function profileMaxDmgBuild (e, char, paramStr, game, uid, routeDmgIdx = 0) {
+  const isGs = game === 'gs'
+  const isSr = !isGs
+  const POS_COUNT = isSr ? 6 : 5
+  const posNames = POS_NAMES[game]
+
+  let { setConstraints, mainStats, dmgIdx: paramDmgIdx, hasUserDmgIdx: paramHasDmgIdx, pc, lockedByChange } = parseMaxRequest(char, paramStr, game, uid, POS_COUNT)
+  let dmgIdx = routeDmgIdx || paramDmgIdx
+  let hasUserDmgIdx = routeDmgIdx > 0 || paramHasDmgIdx
+
+  if (!setConstraints.length) {
+    e.reply('最强面板必须指定套装（如：魔女4、绝缘2+追忆2）')
+    return null
+  }
+
+  let player = Player.create(uid, game)
+  let allArtis = collectAllArtis(player, game, uid)
+  if (allArtis.length === 0) {
+    e.reply(`未找到可用的${isSr ? '遗器' : '圣遗物'}数据，请先使用 #mys更新面板 获取角色面板后再查看。`)
+    return null
+  }
+
+  let { artsByPos, missing } = prepareArtsByPos(allArtis, lockedByChange, mainStats, game, POS_COUNT)
+  if (missing.length > 0) {
+    let reason = mainStats.length ? '（可能是主词条过滤导致）' : ''
+    e.reply(`${isSr ? '遗器' : '圣遗物'}数据不完整，缺少位置：${missing.join('、')}${reason}。请先获取角色面板。`)
+    return null
+  }
+
+  let targetProfile = player.getProfile(char.id)
+
+  // 敌人等级与 ProfileDetail.render 保持一致
+  let enemyLv = 80
+  if (isGs) {
+    try {
+      let selfUser = await MysApi.initUser(e)
+      enemyLv = selfUser ? await selfUser.getCfg('char.enemyLv', 103) : 103
+    } catch (_) {
+      enemyLv = 103
+    }
+  }
+
+  // 初始解：mark 评分回溯
+  let seenCfg = getScoreRuleCandidates(char, targetProfile, game)
+  if (seenCfg.size === 0) {
+    e.reply(`无法获取${char.name}的评分规则`)
+    return null
+  }
+  let { bestCombo: initialCombo } = findBestMarkCombination(artsByPos, setConstraints, seenCfg, game, char, POS_COUNT)
+  if (!initialCombo) {
+    let label = setConstraints.length
+      ? setConstraints.map(c => c.abbr + c.count).join('+')
+      : '散件'
+    e.reply(`未找到满足「${label}」约束的${isSr ? '遗器' : '圣遗物'}组合，可能对应套装数量不足`)
+    return null
+  }
+
+  // 换层：武器/角色/属性加减（不含圣遗物）
+  let specWeapon = pc?.change?.weapon
+  let specChar = { ...(pc?.change?.char || {}) }
+  let mergedBase = {}
+  if (specWeapon?.weapon) {
+    let wepInfo = Weapon.get(specWeapon.weapon, game, char.weaponType) || Weapon.get(specWeapon.weapon, game)
+    mergedBase.weapon = {
+      weapon: wepInfo?.name || specWeapon.weapon,
+      affix: Math.min(wepInfo?.maxAffix || 5, specWeapon.affix || 5),
+      level: Math.min(wepInfo?.maxLv || 90, specWeapon.level || 90)
+    }
+  }
+  if (!lodash.isEmpty(specChar)) mergedBase.char = specChar
+  if (pc?.change?.statMods?.length) mergedBase.statMods = pc.change.statMods
+
+  // 用户当前面板组合作为多起点之一：强制锁定件并校验主词条
+  let userCombo = null
+  if (targetProfile?.artis) {
+    let tmp = []
+    targetProfile.artis.forEach((arti, idx) => {
+      if (!arti || !arti.main || (arti.star !== undefined && arti.star < 4)) return
+      tmp.push(buildArtiEntry(arti, idx, targetProfile, game))
+    })
+    if (tmp.length === POS_COUNT) {
+      for (let pos of Object.keys(lockedByChange)) {
+        let lk = lockedByChange[Number(pos)]
+        tmp[Number(pos) - 1] = buildArtiEntry(lk.arti, lk.pos, lk.srcProfile, game)
+      }
+      let mainOk = mainStats.every(ms => tmp[ms.pos - 1]?._raw?.main?.key === ms.rawKey)
+      let setCounts = {}
+      for (let a of tmp) {
+        if (a.set) setCounts[a.set] = (setCounts[a.set] || 0) + 1
+      }
+      if (mainOk && satisfiesConstraint(setCounts, setConstraints)) userCombo = tmp
+    }
+  }
+
+  const evalCombo = async (combo) => {
+    let change = lodash.cloneDeep(mergedBase)
+    for (let arti of combo) {
+      change['arti' + arti._raw.idx] = buildArtiChange(arti, isSr)
+    }
+    let profile = ProfileChange.getProfile(uid, char.id, change, game)
+    if (!profile?.char) return -Infinity
+    try {
+      let calc
+      let avg
+      if (hasUserDmgIdx) {
+        calc = await profile.calcDmg({ enemyLv, mode: 'profile', dmgIdx })
+        avg = calc?.ret?.[dmgIdx]?.avg
+      } else {
+        calc = await profile.calcDmg({ enemyLv, mode: 'single' })
+        avg = calc?.avg
+      }
+      return (avg && isFinite(avg)) ? avg : -Infinity
+    } catch (_) {
+      return -Infinity
+    }
+  }
+
+  let search = await searchBestDamage({
+    artsByPos,
+    setConstraints,
+    posCount: POS_COUNT,
+    evalCombo,
+    baseCombos: [userCombo, initialCombo]
+  })
+  let bestCombo = search.bestCombo
+  let bestDmg = search.bestDmg
+  logger?.info?.(`[miao-plugin] 最强面板搜索 ${char.name}: eval=${search.stats.evaluated}/${search.stats.maxEval} cacheHit=${search.stats.cacheHits} jobs=${search.stats.completedJobs}/${search.stats.jobs} budgetHit=${search.stats.budgetHit} pair=${search.stats.pairImproved}`)
+
+  if (!bestCombo || !isFinite(bestDmg) || bestDmg <= 0) {
+    e.reply(`${char.name} 伤害计算失败，请检查伤害计算规则是否可用`)
+    return null
+  }
+
+  // 最终虚拟面板
+  let mergedChange = lodash.cloneDeep(mergedBase)
+  for (let arti of bestCombo) {
+    mergedChange['arti' + arti._raw.idx] = buildArtiChange(arti, isSr)
+  }
+  for (let pos of Object.keys(lockedByChange)) {
+    let lk = lockedByChange[Number(pos)]
+    let arti = lk.arti
+    let data = {
+      mode: 'raw', level: arti.level || 0,
+      mainId: arti.mainId, attrIds: arti.attrIds
+    }
+    if (isSr) {
+      data.id = arti.id || arti.name
+    } else {
+      data.name = arti.name
+      data.star = arti.star || 5
+    }
+    mergedChange['arti' + Number(pos)] = data
+  }
+  if (!mergedChange.weapon) mergedChange.weapon = getWeaponChange(null, targetProfile, char, game)
+
+  let virtual = ProfileChange.getProfile(uid, char.id, mergedChange, game)
+  if (!virtual || !virtual.char) return null
+
+  let bestAvgNum = 0
+  let dmgTitle = ''
+  if (hasUserDmgIdx) {
+    let bestDmgCalc = await virtual.calcDmg({ enemyLv, mode: 'profile', dmgIdx })
+    let bestDmgRet = bestDmgCalc?.ret?.[dmgIdx]
+    bestAvgNum = bestDmgRet?.avg || 0
+    dmgTitle = bestDmgRet?.title || ''
+  } else {
+    let bestDmgCalc = await virtual.calcDmg({ enemyLv, mode: 'single' })
+    bestAvgNum = bestDmgCalc?.avg || 0
+    dmgTitle = bestDmgCalc?.title || ''
+  }
+
+  let originalAvgNum = 0
+  try {
+    let origProfile = ProfileChange.getProfile(uid, char.id, mergedBase, game)
+    if (origProfile?.char) {
+      if (hasUserDmgIdx) {
+        let origCalc = await origProfile.calcDmg({ enemyLv, mode: 'profile', dmgIdx })
+        originalAvgNum = origCalc?.ret?.[dmgIdx]?.avg || 0
+      } else {
+        let origCalc = await origProfile.calcDmg({ enemyLv, mode: 'single' })
+        originalAvgNum = origCalc?.avg || 0
+      }
+    }
+  } catch (_) {
+    // 原面板伤害仅用于摘要对比
+  }
+
+  let improvePct = ''
+  if (originalAvgNum > 0 && bestAvgNum > 0) {
+    let pct = ((bestAvgNum - originalAvgNum) / originalAvgNum * 100)
+    improvePct = pct > 0 ? `↑${pct.toFixed(1)}%` : `（${pct.toFixed(1)}%）`
+  }
+
+  let setLabel = setConstraints.map(c => c.abbr + c.count).join('+')
+  let summaryLines = [`「${char.name}」最强面板（${setLabel}）`]
+
+  if (specWeapon?.weapon) {
+    let wepInfo = Weapon.get(specWeapon.weapon, game, char.weaponType) || Weapon.get(specWeapon.weapon, game)
+    let wParts = [wepInfo?.abbr || wepInfo?.name || specWeapon.weapon]
+    if (specWeapon.affix) wParts.push(`精${specWeapon.affix}`)
+    if (specWeapon.level) wParts.push(`${specWeapon.level}级`)
+    summaryLines.push(`┃ 武器：${wParts.join(' ')}`)
+  }
+
+  let specLevel = pc?.change?.char?.level
+  if (specLevel) summaryLines.push(`┃ 等级：${specLevel}`)
+
+  let dmgInfo = `┃ 期望伤害：${Format.comma(bestAvgNum, 0)}`
+  if (dmgTitle) dmgInfo += `（${dmgTitle}）`
+  if (improvePct) dmgInfo += `  ${improvePct}`
+  summaryLines.push(dmgInfo)
+
+  if (mainStats.length) {
+    summaryLines.push(`┃ 主词条限定：${mainStats.map(m => posNames[m.pos - 1] + '→' + m.rawKey).join(' ')}`)
+  }
+  summaryLines.push('┃ ──────────────')
+
+  for (let arti of bestCombo) {
+    let posName = posNames[arti.idx - 1]
+    let aset = ArtifactSet.get(arti.set, game)
+    let setAbbr = aset?.meta?.abbr || arti.set
+    summaryLines.push(`┃ ${posName}·${setAbbr}  ← ${arti.avatar}`)
+  }
+
+  return {
+    profile: virtual,
+    char,
+    summary: summaryLines.join('\n')
+  }
+}
+
+/**
+ * 面板搭配搜索指令入口（最高分 / 最强）
+ * 路由：#我的xxx最高分面板 / #我的xxx最强面板 [套装约束] [主词条] [换装参数]
  * @param {Object} e 消息事件
  */
 export async function profileMaxEntry (e) {
   let msg = (e.original_msg || e.msg || '').trim()
-  let ret = /^#(?:星铁|原神)?我的(.+?)最高分面板(\d*)\s*(.*)$/.exec(msg)
+  let ret = /^#(?:星铁|原神)?我的(.+?)(最高分|最强)面板(\d*)\s*(.*)$/.exec(msg)
   if (!ret) return false
 
   let game = /星铁/.test(msg) ? 'sr' : 'gs'
@@ -441,8 +712,9 @@ export async function profileMaxEntry (e) {
   e.isSr = game === 'sr'
 
   let charInput = ret[1].trim()
-  let dmgIdx = ret[2] ? Number(ret[2]) : 0
-  let paramStr = (ret[3] || '').trim()
+  let modeWord = ret[2]
+  let dmgIdx = ret[3] ? Number(ret[3]) : 0
+  let paramStr = (ret[4] || '').trim()
   let char = Character.get(charInput, game)
   if (!char) return false
 
@@ -451,11 +723,13 @@ export async function profileMaxEntry (e) {
   e.uid = uid
   e.avatar = char.id
 
-  let result = await profileMaxScoreBuild(e, char, paramStr, game, uid)
+  let result = modeWord === '最强'
+    ? await profileMaxDmgBuild(e, char, paramStr, game, uid, dmgIdx)
+    : await profileMaxScoreBuild(e, char, paramStr, game, uid)
   if (!result) return true
 
   await e.reply(result.summary)
   e._profile = result.profile
-  e._profileMsg = `#${char.name}最高分面板`
-  return ProfileDetail.render(e, char, 'profile', { dmgIdx, idxIsInput: false })
+  e._profileMsg = `#${char.name}${modeWord}面板`
+  return ProfileDetail.render(e, char, 'profile', { dmgIdx, idxIsInput: modeWord === '最强' && dmgIdx > 0 })
 }

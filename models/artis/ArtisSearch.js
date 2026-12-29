@@ -255,7 +255,7 @@ export function buildArtiChange (arti, isSr) {
  *   → { setConstraints:[], mainStats:[], restTokens:[] }
  */
 export function parseMaxParams (paramStr, game) {
-  let result = { setConstraints: [], mainStats: [], restTokens: [] }
+  let result = { setConstraints: [], mainStats: [], dmgIdx: 0, hasUserDmgIdx: false, restTokens: [] }
   for (let token of splitParamTokens(paramStr)) {
     // 套装约束
     let sc = parseSetConstraint(token, game)
@@ -268,6 +268,14 @@ export function parseMaxParams (paramStr, game) {
     let ms = parseMainStat(token, game)
     if (ms) {
       result.mainStats.push(ms)
+      continue
+    }
+
+    // 最强面板伤害序号（如 伤害2 / 伤害）
+    let dmgRet = /^伤害(\d*)$/.exec(token)
+    if (dmgRet) {
+      result.dmgIdx = dmgRet[1] ? Number(dmgRet[1]) : 0
+      result.hasUserDmgIdx = !!dmgRet[1]
       continue
     }
 

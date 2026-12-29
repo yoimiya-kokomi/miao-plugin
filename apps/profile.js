@@ -61,10 +61,10 @@ app.reg({
   },
 
   profileMax: {
-    name: '最高分面板',
-    desc: '搜索圣遗物最高分配置',
+    name: '面板搭配搜索',
+    desc: '搜索圣遗物最高分/最强搭配',
     fn: profileMaxEntry,
-    rule: /^#(?:星铁|原神)?我的(.+?)最高分面板(\d*)\s*(.*)$/
+    rule: /^#(?:星铁|原神)?我的(.+?)(最高分|最强)面板(\d*)\s*(.*)$/
   },
 
   profileDetail: {
