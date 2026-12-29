@@ -15,8 +15,9 @@ export default {
 
   // 处理服务返回
   async response (data, req) {
-    if (!data.list || data.list.length === 0) {
-      return req.err('empty', 5 * 60)
+    if (!Array.isArray(data?.list)) return req.err('error', 60)
+    if (data.list.length === 0) {
+      return req.err('empty')
     }
     return data
   },
