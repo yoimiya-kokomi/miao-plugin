@@ -1,6 +1,6 @@
 import { MysApi } from '#miao.models'
 import Base from '../Base.js'
-import fetch from 'node-fetch'
+import { fetchShowcase, requestError } from './ShowcaseRequest.js'
 import { bindingState, profileGuide, replyProfileError } from './ProfileGuide.js'
 
 export default class ProfileReq extends Base {
@@ -82,17 +82,13 @@ export default class ProfileReq extends Base {
     logger.mark(`【面板】${this.uid} ：${msg}`)
   }
 
-  async requestProfile (player, serv) {
+  async requestProfile (player, serv, fallback) {
     this.serv = serv
-    let uid = this.uid
-    let reqParam = await serv.getReqParam(uid, player.game)
-    if (!this.fromMys && !reqParam.url) {
+    const { uid } = this
+    const { url, params = {} } = await serv.getReqParam(uid, player.game)
+    if (!this.fromMys && !url) {
       const cmd = player.game === 'sr' ? '#喵喵设置星铁自定义地址' : '#喵喵设置自定义地址'
       return this.err(`已选择${serv.name}，但尚未配置自定义面板地址，请前往锅巴后台或使用 ${cmd} <URL> 填写`)
-    }
-    let cdTime = await this.inCd()
-    if (cdTime && !process.argv.includes('web-debug')) {
-      // return this.err(`请求过快，请${cdTime}秒后重试..`)
     }
     await this.setCd(20)
     // MysApi 会临时包装 e.reply 并标记已回复，进度提示不能占用最终回复。
@@ -100,53 +96,45 @@ export default class ProfileReq extends Base {
     const progress = setTimeout(() => {
       if (!this.e._isReplyed) sendProgress(`开始获取uid:${uid}的数据，可能会需要一定时间~`)
     }, 2000)
-    // 发起请求
-    this.log(`${logger.yellow('开始请求数据')}，面板服务：${serv.name}...`)
-    const startTime = new Date() * 1
-    let data = {}
+    this.log(`开始请求数据，面板服务：${serv.name}...`)
+    const startTime = Date.now()
+    let data
     try {
-      let params = reqParam.params || {}
-      params.timeout = params.timeout || 1000 * 20
       if (this.fromMys) {
         data = await this.requestMys()
         if (this.e._isReplyed) return false
         if (!data) return this.err('error')
       } else {
-        const req = await fetch(reqParam.url, params)
-        data = await req.text()
-      }
-      const reqTime = new Date() * 1 - startTime
-      this.log(`${logger.green(`请求结束，请求用时${reqTime}ms`)}，面板服务：${serv.name}...`)
-      if (!this.fromMys && data[0] === '<') {
-        let titleRet = /<title>(.+)<\/title>/.exec(data)
-        if (titleRet && titleRet[1]) {
-          data = { error: titleRet[1] }
-        } else {
-          return this.err('error', 60)
+        const timeout = serv.getCfg('timeoutMs') || params.timeout || 20000
+        let result = await fetchShowcase({ url, params }, serv.getCfg('proxyAgent'), false, timeout)
+        // 只在传输失败时重试，展柜为空、限流及其他业务结果交给原服务处理。
+        if (result.retry && fallback) {
+          const backup = fallback.serv
+          this.log(`${serv.name} ${result.code}，切换至 ${backup.name}${fallback.directIPv4 ? ' IPv4 直连' : ''}`)
+          const request = await backup.getReqParam(uid, player.game)
+          result = await fetchShowcase(request, backup.getCfg('proxyAgent'), fallback.directIPv4,
+            serv.getCfg('fallbackTimeoutMs') || timeout)
+          serv = this.serv = backup
         }
-      } else if (!this.fromMys) {
-        data = JSON.parse(data)
+        if (result.reason) {
+          this.log(`${serv.name} 请求失败：${result.code}`)
+          return this.err(result.reason, 60)
+        }
+        data = result.data
       }
-    } catch (e) {
-      logger.error('面板请求错误', e)
-      return this.err('error', 60)
+    } catch (err) {
+      const { code, reason } = requestError(err)
+      logger.error(`【面板】${uid} ${serv.name} 请求失败：${code}`)
+      return this.err(reason, 60)
     } finally {
       clearTimeout(progress)
     }
+    this.log(`请求结束，请求用时${Date.now() - startTime}ms，面板服务：${serv.name}`)
     data = await serv.response(data, this, player.game)
-    // 设置CD
-    cdTime = serv.getCdTime(data)
-    if (cdTime) {
-      await this.setCd(cdTime)
-    }
-    if (data === false) {
-      return false
-    }
+    if (!data) return false
     serv.updatePlayer(player, data)
-    cdTime = serv.getCdTime(data)
-    if (cdTime) {
-      await this.setCd(cdTime)
-    }
+    const cdTime = serv.getCdTime(data)
+    if (cdTime) await this.setCd(cdTime)
     return player
   }
 }

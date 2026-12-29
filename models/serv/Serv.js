@@ -89,6 +89,17 @@ const Serv = {
     return servs[key]
   },
 
+  // 限制在同一游戏的公开展柜内，不能把米游社或自定义服务的请求转发出去。
+  getFallback(serv) {
+    const fallback = serv.getCfg('fallback')
+    if (serv.cfgKey === 'enkaApi' && fallback === 'directIPv4' && serv.getCfg('proxyAgent')) {
+      return { serv, directIPv4: true }
+    }
+    if (serv.cfgKey === 'homoApi' && fallback === 'enkaHSR') {
+      return { serv: Serv.serv('enkaHSR') }
+    }
+  },
+
   // 发起请求
   async req(e, player, fromMys = false) {
     let req = ProfileReq.create(e, player.game)
@@ -99,7 +110,7 @@ const Serv = {
     let { uid } = player
     try {
       player._update = []
-      await req.requestProfile(player, serv)
+      await req.requestProfile(player, serv, Serv.getFallback(serv))
       return player._update?.length || 0
     } catch (err) {
       if (!e._isReplyed) {
