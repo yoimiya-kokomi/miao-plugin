@@ -101,6 +101,8 @@ export const alias = {
   '砂金•戏浪': '砂金·戏浪,戏浪,砂金戏浪,sp砂金,砂金SP,砂金sp,SP砂金,水砂',
   真珠: 'pearl,珍珠,真猪',
   '星神★阿哈': '星神阿哈,星神·阿哈,啊哈,阿哈,虚照,马老师',
+  艾莲: 'ellen',
+  耀嘉音: 'astra'
 }
 
 export const abbr = {
