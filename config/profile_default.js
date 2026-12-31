@@ -14,8 +14,16 @@
  * 会默认重定向 https://enka.network/ 到 https://profile.microgg.cn/
  * 感谢@MiniGrayGay 大佬提供的服务(Github: https://github.com/MiniGrayGay)
  *
- * 使用代理(科学上网)可以配置proxyAgent
- * 例如: http://127.0.0.1:1080
+ * proxyAgent 只影响该服务的展柜请求，支持 HTTP/HTTPS 代理，留空直连。
+ * 例如只让原神 Enka 走代理：proxyAgent: 'http://127.0.0.1:7890'
+ * 其他展柜服务可单独添加同名字段，例如：
+ * export const homoApi = { proxyAgent: 'http://127.0.0.1:7890' } // 星铁 Mihomo
+ * 可用配置名：mggApi、hutaoApi、miaoApi、avocadoApi、enkaHSRApi、customGsApi、customSrApi
+ * 米游社登录及角色接口不使用此代理。
+ * timeoutMs 为单次请求超时（毫秒，默认 20000）。默认不切换线路。
+ * enkaApi 可设置 fallback: 'directIPv4'，从代理切换到 IPv4 直连。
+ * homoApi 可设置 fallback: 'enkaHSR'，使用 enkaHSRApi 的地址与代理。
+ * 备用请求只尝试一次，超时由主服务的 fallbackTimeoutMs 设置（默认与主请求相同）。
  *
  * */
 export const enkaApi = {

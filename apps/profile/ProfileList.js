@@ -1,3 +1,4 @@
+import { profileGuide, replyProfileError } from '../../models/serv/ProfileGuide.js'
 import lodash from 'lodash'
 import { getTargetUid } from './ProfileCommon.js'
 import { Common, Data } from '#miao'
@@ -24,8 +25,7 @@ const ProfileList = {
     await player.refreshProfile(2, fromMys)    
 
     if (!player?._update?.length) {
-      e._isReplyed || e.reply(['获取角色面板数据失败，请确认角色已在游戏内橱窗展示，并开放了查看详情。设置完毕后请5分钟后再进行请求~', new Button(e).profileList(uid)])
-      e._isReplyed = true
+      await replyProfileError(e, profileGuide(e, uid, player.game, 'error', fromMys))
     } else {
       if (preSnapshot) {
         await ArtifactSnapshot.commitAutoSnapshot(player, preSnapshot)
@@ -38,8 +38,7 @@ const ProfileList = {
         }
       })
       if (lodash.isEmpty(ret)) {
-        e._isReplyed || e.reply(['获取角色面板数据失败，未能请求到角色数据。请确认角色已在游戏内橱窗展示，并开放了查看详情。设置完毕后请5分钟后再进行请求~', new Button(e).profileList(uid)])
-        e._isReplyed = true
+        await replyProfileError(e, profileGuide(e, uid, player.game, 'error', fromMys))
       } else {
         e.newChar = ret
         e.isNewCharFromMys = fromMys

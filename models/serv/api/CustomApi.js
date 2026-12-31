@@ -5,26 +5,12 @@ import avocadoApi from './AvocadoApi.js'
 import enkaHSRApi from './EnkaHSRApi.js'
 import { Cfg } from '#miao'
 
-let HttpsProxyAgent = ''
-
 async function buildReqParams (serv, api) {
   const extraHeaders = serv.getCfg('headers')
   const params = {
     headers: {
       'User-Agent': serv.getCfg('userAgent') || 'Miao-Plugin/3.1',
       ...(lodash.isPlainObject(extraHeaders) ? extraHeaders : {})
-    }
-  }
-  const proxy = serv.getCfg('proxyAgent')
-  if (proxy) {
-    if (HttpsProxyAgent === '') {
-      const mod = await import('https-proxy-agent').catch((err) => {
-        logger.error(err)
-      })
-      HttpsProxyAgent = mod?.HttpsProxyAgent || mod?.default || null
-    }
-    if (HttpsProxyAgent) {
-      params.agent = new HttpsProxyAgent(proxy)
     }
   }
   return { api, params }

@@ -1,7 +1,7 @@
 import { MysApi } from '#miao.models'
 import Base from '../Base.js'
-import fetch from 'node-fetch'
-import lodash from 'lodash'
+import { fetchShowcase, requestError } from './ShowcaseRequest.js'
+import { bindingState, profileGuide, replyProfileError } from './ProfileGuide.js'
 
 export default class ProfileReq extends Base {
   constructor (e, game = 'gs') {
@@ -39,117 +39,102 @@ export default class ProfileReq extends Base {
     return false
   }
 
-  err (msg = '', cd = 0) {
-    let serv = this.serv
-    let extra = serv.name ? `当前面板服务${serv.name}，` : ''
-    const msgs = {
-      error: `UID${this.uid}更新面板失败，${extra}\n可能是面板服务维护中，请稍后重试...\n或尝试使用【${this.game === 'gs' ? '#' : '*'}米游社更新面板】`,
-      empty: '请将角色放置在【游戏内】角色展柜，并打开【显示详情】，等待5分钟重新获取面板'
+  get fromMys () {
+    return ['mysPanel', 'mysPanelHSR'].includes(this.serv?._cfg.id)
+  }
+
+  err (reason = '', cd = 0) {
+    if (!this.e._isReplyed) {
+      replyProfileError(this.e, profileGuide(this.e, this.uid, this.game, reason, this.fromMys, this.serv?.name))
     }
-    msg = msgs[msg] || msg
-    this.msg(msg)
-    // 设置CD
-    if (cd) {
-      this.setCd(cd)
-    }
+    if (cd) this.setCd(cd)
     return false
   }
 
-  msg (msg) {
-    let e = this.e
-    if (msg && !e._isReplyed) {
-      e.reply(msg)
-      e._isReplyed = true
+  async requestMys () {
+    const e = this.e
+    const state = bindingState(e, this.uid, this.game)
+    if (state === 'unbound' || state === 'mismatch') return this.err(state)
+
+    // 初始化时由面板层提供引导，后续验证、限额等错误仍由米游社接口处理。
+    const { noTips, mysSelfUid, uid } = e
+    let mys
+    try {
+      e.noTips = true
+      e.mysSelfUid = true
+      mys = await MysApi.init(e, 'cookie')
+    } finally {
+      Object.assign(e, { noTips, mysSelfUid, uid })
     }
+    if (!mys?.ckInfo?.ck) return this.err('auth')
+    if (String(mys.uid) !== String(this.uid)) return this.err('mismatch')
+    // 复用已校验的自身 Cookie，避免角色列表查询重新选择公共 Cookie。
+    if (!await mys.getMysApi(e, 'cookie', { log: false })) return this.err('auth')
+    if (this.game === 'sr') return await mys.getData('avatarInfo')
+
+    const character = await mys.getCharacter()
+    if (e._isReplyed || !Array.isArray(character?.list)) return this.err('error')
+    if (!character.list.length) return this.err('empty')
+    return await mys.getCharacterDetail(character.list.map(c => c.id))
   }
 
   log (msg) {
     logger.mark(`【面板】${this.uid} ：${msg}`)
   }
 
-  async requestProfile (player, serv) {
-    let self = this
+  async requestProfile (player, serv, fallback) {
     this.serv = serv
-    let uid = this.uid
-    let reqParam = await serv.getReqParam(uid, player.game)
-    if (!['mysPanel', 'mysPanelHSR'].includes(serv._cfg.id) && !reqParam.url) {
+    const { uid } = this
+    const { url, params = {} } = await serv.getReqParam(uid, player.game)
+    if (!this.fromMys && !url) {
       const cmd = player.game === 'sr' ? '#喵喵设置星铁自定义地址' : '#喵喵设置自定义地址'
       return this.err(`已选择${serv.name}，但尚未配置自定义面板地址，请前往锅巴后台或使用 ${cmd} <URL> 填写`)
     }
-    let cdTime = await this.inCd()
-    if (cdTime && !process.argv.includes('web-debug')) {
-      // return this.err(`请求过快，请${cdTime}秒后重试..`)
-    }
     await this.setCd(20)
-    // 若3秒后还未响应则返回提示
-    setTimeout(() => {
-      if (self._isReq) {
-        this.e.reply(`开始获取uid:${uid}的数据，可能会需要一定时间~`)
-      }
+    // MysApi 会临时包装 e.reply 并标记已回复，进度提示不能占用最终回复。
+    const sendProgress = this.e.reply.bind(this.e)
+    const progress = setTimeout(() => {
+      if (!this.e._isReplyed) sendProgress(`开始获取uid:${uid}的数据，可能会需要一定时间~`)
     }, 2000)
-    // 发起请求
-    this.log(`${logger.yellow('开始请求数据')}，面板服务：${serv.name}...`)
-    const startTime = new Date() * 1
-    let data = {}
+    this.log(`开始请求数据，面板服务：${serv.name}...`)
+    const startTime = Date.now()
+    let data
     try {
-      let params = reqParam.params || {}
-      params.timeout = params.timeout || 1000 * 20
-      self._isReq = true
-      let mys
-      switch (serv._cfg.id) {
-        case 'mysPanel':
-          mys = await MysApi.init(player.e, 'cookie')
-          // 获取所有的 Character ID
-          // TODO: 要不要从 player._avatars 里面直接提取所有键作为 character_ids？
-          //       不这样做主要是不知道 player._avatars 角色是否为最新
-          //
-          // TODO: 加入仅利用米游社更新部分角色面板，其中部分角色是所有角色的子集
-          const character = await mys.getCharacter()
-          const character_ids = lodash.map(character.list, (c) => c.id) // .toString() // .slice(0, 2)
-          data = JSON.stringify(await mys.getCharacterDetail(character_ids)) // 跟下面的保持一致
-          break
-        case 'mysPanelHSR':
-          mys = await MysApi.init(player.e, 'cookie')
-          // 这里的 MysApi 没有完成对星铁 API 的封装，所以暂时先直接使用 getData 调用获取角色面板
-          // 值得注意的是原神的角色面板 API 是需要传带查询角色列表的；但是星铁的角色面板 API 是不需要传待查询角色列表的
-          data = JSON.stringify(await mys.getData('avatarInfo')) // 跟下面的保持一致
-          break
-        default:
-          let req = await fetch(reqParam.url, params)
-          data = await req.text()
-      }
-      self._isReq = false
-      const reqTime = new Date() * 1 - startTime
-      this.log(`${logger.green(`请求结束，请求用时${reqTime}ms`)}，面板服务：${serv.name}...`)
-      if (data[0] === '<') {
-        let titleRet = /<title>(.+)<\/title>/.exec(data)
-        if (titleRet && titleRet[1]) {
-          data = { error: titleRet[1] }
-        } else {
-          return this.err('error', 60)
-        }
+      if (this.fromMys) {
+        data = await this.requestMys()
+        if (this.e._isReplyed) return false
+        if (!data) return this.err('error')
       } else {
-        data = JSON.parse(data)
+        const timeout = serv.getCfg('timeoutMs') || params.timeout || 20000
+        let result = await fetchShowcase({ url, params }, serv.getCfg('proxyAgent'), false, timeout)
+        // 只在传输失败时重试，展柜为空、限流及其他业务结果交给原服务处理。
+        if (result.retry && fallback) {
+          const backup = fallback.serv
+          this.log(`${serv.name} ${result.code}，切换至 ${backup.name}${fallback.directIPv4 ? ' IPv4 直连' : ''}`)
+          const request = await backup.getReqParam(uid, player.game)
+          result = await fetchShowcase(request, backup.getCfg('proxyAgent'), fallback.directIPv4,
+            serv.getCfg('fallbackTimeoutMs') || timeout)
+          serv = this.serv = backup
+        }
+        if (result.reason) {
+          this.log(`${serv.name} 请求失败：${result.code}`)
+          return this.err(result.reason, 60)
+        }
+        data = result.data
       }
-    } catch (e) {
-      logger.error('面板请求错误', e)
-      self._isReq = false
-      data = {}
+    } catch (err) {
+      const { code, reason } = requestError(err)
+      logger.error(`【面板】${uid} ${serv.name} 请求失败：${code}`)
+      return this.err(reason, 60)
+    } finally {
+      clearTimeout(progress)
     }
+    this.log(`请求结束，请求用时${Date.now() - startTime}ms，面板服务：${serv.name}`)
     data = await serv.response(data, this, player.game)
-    // 设置CD
-    cdTime = serv.getCdTime(data)
-    if (cdTime) {
-      await this.setCd(cdTime)
-    }
-    if (data === false) {
-      return false
-    }
+    if (!data) return false
     serv.updatePlayer(player, data)
-    cdTime = serv.getCdTime(data)
-    if (cdTime) {
-      await this.setCd(cdTime)
-    }
+    const cdTime = serv.getCdTime(data)
+    if (cdTime) await this.setCd(cdTime)
     return player
   }
 }

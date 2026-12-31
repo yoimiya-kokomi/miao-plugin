@@ -2,8 +2,6 @@ import lodash from 'lodash'
 import EnkaData from './EnkaData.js'
 import { Data } from '#miao'
 
-let HttpsProxyAgent = ''
-
 export default {
   id: 'enka',
   cfgKey: 'enkaApi',
@@ -11,18 +9,6 @@ export default {
   async request (api) {
     let params = {
       headers: { 'User-Agent': this.getCfg('userAgent') }
-    }
-    let proxy = this.getCfg('proxyAgent')
-    if (proxy) {
-      if (HttpsProxyAgent === '') {
-        HttpsProxyAgent = await import('https-proxy-agent').catch((err) => {
-          logger.error(err)
-        })
-        HttpsProxyAgent = HttpsProxyAgent ? HttpsProxyAgent.default : undefined
-      }
-      if (HttpsProxyAgent) {
-        params.agent = new HttpsProxyAgent(proxy)
-      }
     }
     return { api, params }
   },
