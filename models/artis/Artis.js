@@ -66,6 +66,9 @@ export default class Artis extends Base {
   }
 
   setArtisData (ds = {}) {
+    if (!ds || typeof ds !== 'object') {
+      return
+    }
     this.eachIdx((arti, idx) => {
       this.setArtis(idx, ds[idx] || ds[`arti${idx}`] || {})
     })
@@ -134,6 +137,12 @@ export default class Artis extends Base {
 
   setArtis (idx = 1, ds = {}) {
     idx = idx.toString().replace('arti', '') * 1 || 1
+    // 槽位为空（脱下圣遗物/遗器）时清空旧数据，避免残留原先的词条与主属性，导致在 #面板 里显示为经过强化的0级圣遗物
+    if (!ds || lodash.isEmpty(ds) || (this.isSr ? !ds.id : !ds.name)) {
+      this.artis[idx] = {}
+      return
+    }
+    this.artis[idx] = {}
     this.setArtisBase(idx, ds)
     if (!this.isProfile) {
       return
