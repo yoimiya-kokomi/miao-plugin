@@ -1,6 +1,7 @@
 import { profileHelp } from './profile/ProfileCommon.js'
 import { profileArtisList } from './profile/ProfileArtis.js'
 import ProfileDetail from './profile/ProfileDetail.js'
+import { profileMaxEntry } from './profile/ProfileMax.js'
 import ProfileStat from './profile/ProfileStat.js'
 import ProfileList from './profile/ProfileList.js'
 import ProfileGrow from './profile/ProfileGrow.js'
@@ -57,6 +58,13 @@ app.reg({
     desc: '查看快照中的角色面板/伤害/圣遗物',
     fn: ArtifactSnapshot.panel,
     rule: /^#(?:原神)?(?:配装|装备)?快照(面板|伤害|圣遗物)(?:\s*[\s\S]+)?$/
+  },
+
+  profileMax: {
+    name: '面板搭配搜索',
+    desc: '搜索圣遗物最高分/最强搭配',
+    fn: profileMaxEntry,
+    rule: /^#(?:星铁|原神)?我的(.+?)(最高分|最强)面板(\d*)\s*(.*)$/
   },
 
   profileDetail: {
