@@ -4,8 +4,8 @@
  * 复用项目已有的卡池数据（poolDetail / mixPoolDetail / poolDetailSr）
  * 及角色、武器资源查找机制，不重复维护数据
  *
- * 命令格式：#(星铁)?${version}(${half})?卡池
- *   例：#6.7卡池  #6.7上半卡池  #星铁3.0卡池  #星铁4.1下半卡池
+ * 命令格式：#(星铁)?${version}(${half})?(卡池|复刻)
+ *   例：#6.7卡池  #6.7上半卡池  #星铁3.0卡池  #星铁4.1下半卡池  #6.7复刻
  * */
 import lodash from 'lodash'
 import { Character, Weapon } from '#miao.models'
@@ -28,11 +28,11 @@ const poolGroups = [
 const GachaPool = {
   /**
    * 解析卡池查询命令
-   * @param msg 原始消息，如 `#6.7上半卡池`
+   * @param msg 原始消息，如 `#6.7上半卡池` / `#6.7上半复刻`
    * @returns {game, version, half} 解析失败返回 false
    */
   parse (msg = '') {
-    let ret = /^#(星铁)?((?:\d+\.)+\d+)(上半|下半)?卡池$/.exec(lodash.trim(msg || ''))
+    let ret = /^#(星铁)?((?:\d+\.)+\d+)(上半|下半)?(?:卡池|复刻)$/.exec(lodash.trim(msg || ''))
     if (!ret) {
       return false
     }
