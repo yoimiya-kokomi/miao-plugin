@@ -80,7 +80,7 @@ const MysAvatar = {
           avatar.costume = costume.id
         }
         avatar.weapon = Data.getData(ds.weapon, 'name,star:rarity,level,promote:promote_level,affix:affix_level')
-        // 处理圣遗物数据
+        // 处理圣遗物数据（新版米游社 character/list 接口不含 reliquaries，仅存在有效圣遗物时才赋值）
         let artis = {}
         lodash.forEach(ds.reliquaries, (re) => {
           const posIdx = { 生之花: 1, 死之羽: 2, 时之沙: 3, 空之杯: 4, 理之冠: 5 }
@@ -92,7 +92,9 @@ const MysAvatar = {
             }
           }
         })
-        avatar.artis = artis
+        if (!lodash.isEmpty(artis)) {
+          avatar.artis = artis
+        }
         player.setAvatar(avatar, 'mys')
         charIds[avatar.id] = true
       })

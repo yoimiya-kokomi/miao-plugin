@@ -313,9 +313,9 @@ export default class Avatar extends Base {
     this.setBasic(ds, source)
     ds.weapon && this.setWeapon(ds.weapon)
     ds.talent && this.setTalent(ds.talent, 'original', source)
-    let artis = ds.mysArtis || ds.artis
-    // 只要具备圣遗物信息，就更新mysArtis（避免 mys 概览接口未传 artis 时误清空）
-    if (artis) {
+    let artis = !lodash.isEmpty(ds.mysArtis) ? ds.mysArtis : ds.artis
+    // 面板数据源允许传空对象以清空全部槽位；mys 概览/列表接口或空初始化仅在存在有效圣遗物时更新 mysArtis
+    if (artis && (!lodash.isEmpty(artis) || (source && source !== 'mys'))) {
       this._mysArtis.setArtisData(artis)
     }
     delete this._now
@@ -380,8 +380,9 @@ export default class Avatar extends Base {
     if (!lodash.isEmpty(artis)) {
       ret.artis = artis
     }
-    if (!this.mysArtis.isSameArtis(this.artis)) {
-      ret.mysArtis = this.mysArtis.toJSON()
+    let mysArtis = this.mysArtis.toJSON()
+    if (!lodash.isEmpty(mysArtis) && !this.mysArtis.isSameArtis(this.artis)) {
+      ret.mysArtis = mysArtis
     }
     return {
       ...ret,
